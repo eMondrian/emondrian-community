@@ -52,6 +52,13 @@ services:
     volumes:
       - ./auth/security:/etc/emondrian/security:ro
 
+  chat:
+    # Like the Dashboard: only requests through the gateway, recognised by its secret; the Agent's
+    # MCP calls go to eMondrian inside the stack as the signed-in person, with the same secret.
+    environment:
+      GATEWAY_ONLY: "true"
+      EMONDRIAN_FORWARDED_SECRET: ${EMONDRIAN_FORWARDED_SECRET:?set EMONDRIAN_FORWARDED_SECRET in .env - run ./auth/scripts/init.sh --no-start once, it keeps your settings}
+
   emondrian_entry:
     # Reachable only through the gateway
     ports: !reset []

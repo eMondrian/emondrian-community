@@ -126,6 +126,26 @@ services:
     networks:
       - app_network
 
+  # eMondrian Chat at /chat/: an AI agent that works with eMondrian through its MCP, and the
+  # Dashboard's "Edit with AI". Opt-in while it is new: `docker compose --profile chat up -d` with
+  # ENABLE_SERVICE_CHAT=true and ANTHROPIC_API_KEY in .env. Needs a licence key with the CHAT module.
+  chat:
+    image: emondrian/chat:0.1.0
+    container_name: emondrian_chat
+    restart: unless-stopped
+    profiles: [chat]
+    environment:
+      MCP_URL: http://eMondrian:8080/emondrian/mcp
+      BROWSER_XMLA_URL: /xmla
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CHAT_MODEL: ${CHAT_MODEL:-claude-haiku-5-5}
+      CHAT_DAILY_TOKENS: ${CHAT_DAILY_TOKENS:-2000000}
+    volumes:
+      - chat_data:/data
+      - ./modules:/modules:ro
+    networks:
+      - app_network
+
   emondrian_entry:
     image: emondrian/entry:1.5.0
     container_name: emondrian_entry
@@ -143,6 +163,7 @@ services:
       ENABLE_SERVICE_CATALOG_EDITOR: ${ENABLE_SERVICE_CATALOG_EDITOR:-${ENABLE_SERVICE_SCHEMA_EDITOR:-true}}
       ENABLE_SERVICE_MCP: ${ENABLE_SERVICE_MCP:-true}
       ENABLE_SERVICE_DASHBOARD: ${ENABLE_SERVICE_DASHBOARD:-true}
+      ENABLE_SERVICE_CHAT: ${ENABLE_SERVICE_CHAT:-false}
     networks:
       - app_network
     depends_on:
@@ -159,3 +180,4 @@ networks:
 volumes:
   clickhouse_data:
   dashboard_data:
+  chat_data:
