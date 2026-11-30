@@ -1,0 +1,105 @@
+name: Cross-platform installation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  installation:
+    # Filter source branch names (not PR target branches)
+    if: startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'bugfix/')
+
+    name: Install (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-latest
+          - os: windows
+            runner: windows-latest
+          - os: macos
+            runner: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # macOS Docker environment
+      - name: Setup Docker on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          brew install bash docker docker-compose colima
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          colima start --cpu 4 --memory 5 --disk 50
+          docker context use colima
+
+      # Verify Docker is available
+      - name: Check Docker
+        shell: bash
+        run: |
+          docker version
+          docker compose version
+          docker info
+
+      # Linux installation
+      - name: Install on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          chmod +x setup.sh
+          ./setup.sh
+
+      # Windows installation
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\windows-setup.ps1
+
+      # macOS installation
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          bash ./setup.sh
+
+      # Explicitly rebuild and start all services
+      - name: Build and start containers
+        shell: bash
+        run: |
+          docker compose up -d --build
+
+      # Verify the application responds
+      - name: Verify installation
+        shell: bash
+        run: |
+          for i in {1..60}; do
+            if curl --fail --silent http://localhost/ > /dev/null; then
+              echo "eMondrian is responding"
+              exit 0
+            fi
+            sleep 10
+          done
+
+          echo "eMondrian failed to become ready"
+          docker compose ps
+          docker compose logs --tail=100
+          exit 1
+
+      - name: Diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps || true
+          docker compose logs --tail=200 || true
+
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          docker compose down -v || true
