@@ -7,7 +7,7 @@ CLICKHOUSE_CLIENT=(
   --multiquery
 )
 
-DATA_DIR="/data/ontime"
+DATA_DIR="/datasets/ontime"
 
 query() {
   "${CLICKHOUSE_CLIENT[@]}" --query "$1"

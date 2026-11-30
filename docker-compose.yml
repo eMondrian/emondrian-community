@@ -40,7 +40,7 @@ services:
   clickhouse:
     image: clickhouse/clickhouse-server:24.3.2.23
     volumes:
-      - ./clickhouse/datasets/ontime:/data/ontime
+      - ./clickhouse/datasets/ontime:/datasets/ontime
       - clickhouse_data:/var/lib/clickhouse
     environment:
       CLICKHOUSE_USER: default
@@ -63,7 +63,7 @@ services:
   ontime-init:
     image: clickhouse/clickhouse-server:24.3.2.23
     volumes:
-      - ./clickhouse/datasets/ontime:/data/ontime:ro
+      - ./clickhouse/datasets/ontime:/datasets/ontime:ro
       - ./clickhouse/init-scripts/init-ontime.sh:/init-ontime.sh:ro
     network_mode: "service:clickhouse"
     depends_on:
