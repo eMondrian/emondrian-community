@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.08
+
+Server `10.0.104` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Server `10.0.104` (was `10.0.103`, engine `9.3.0-emondrian.102`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard and the entry page are unchanged.
+
+- **Visual totals work with calculated measures.** Expanding a hierarchy with visual totals on, with a calculated measure such as a ratio (FoodMart Warehouse's `Average Warehouse Sale`), failed with "Could not find an aggregator in the current evaluation context". A visual total of a calculated measure is now computed from the totals of the members shown under it: a ratio is the ratio of their totals, as in Analysis Services.
+
 ## 2026.11.25.1
 
 Server `10.0.103` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
