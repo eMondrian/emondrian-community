@@ -192,12 +192,12 @@ shopt -u nullglob
 
 if (( ${#CSV_FILES[@]} == 0 )); then
 
-  echo "ERROR: No CSV files found in:"
-  echo "$DATA_DIR"
-  echo
-  echo "Run setup-ontime.sh before starting ClickHouse."
+  echo "WARNING: No OnTime CSV files found in $DATA_DIR."
+  echo "The OnTime tables are created empty; the OnTime catalog has no data until you run"
+  echo "  ./clickhouse/scripts/setup-ontime.sh --sample   (Windows: setup-ontime.ps1 -Sample)"
+  echo "  docker compose up ontime-init"
 
-  exit 1
+  exit 0
 fi
 
 echo "============================================================"

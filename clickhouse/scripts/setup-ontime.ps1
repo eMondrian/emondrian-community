@@ -12,7 +12,8 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ClickHouseDir = Split-Path -Parent $ScriptDir
 $DataDir = Join-Path $ClickHouseDir "datasets\ontime"
 
-$BaseUrl = "https://transtats.bts.gov/PREZIP/"
+# ONTIME_BASE_URL: a mirror with the same file names, for when the BTS site is unreachable
+$BaseUrl = if ($env:ONTIME_BASE_URL) { $env:ONTIME_BASE_URL } else { "https://transtats.bts.gov/PREZIP/" }
 
 function Fail {
     param([string]$Message)
@@ -54,6 +55,18 @@ if ($Months.Count -gt 0 -and $Year -eq 0) {
 
 if (-not $Sample -and -not $Full -and $Year -eq 0) {
     $Sample = $true
+}
+
+# The sample month already unpacked: nothing to download, so the BTS site is not asked at all
+# (it is not always reachable, and a re-run of setup should not depend on it).
+if ($Sample) {
+    $SampleCsv = Get-ChildItem -Path $DataDir -Filter "*.csv" -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match "_2022_1\.csv$" } |
+        Select-Object -First 1
+    if ($null -ne $SampleCsv) {
+        Write-Host "==> OnTime sample CSV is already in ${DataDir}: $($SampleCsv.Name)"
+        exit 0
+    }
 }
 
 # ============================================================

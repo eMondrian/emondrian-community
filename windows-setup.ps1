@@ -1,3 +1,9 @@
+# -SkipOnTime: do not download the OnTime sample data. The OnTime catalog is then empty; FoodMart
+# works without it. A failed download has the same effect, with a warning.
+param(
+    [switch]$SkipOnTime
+)
+
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -731,7 +737,27 @@ Write-Host "Docker Compose configuration: OK"
 
 Write-Header "Preparing OnTime sample dataset"
 
-& $OnTimeSetup -Sample
+$OnTimeNote = ""
+if ($SkipOnTime) {
+    Write-Host "Skipped (-SkipOnTime): the OnTime catalog will be empty."
+    $OnTimeNote = "skipped"
+}
+else {
+    try {
+        $global:LASTEXITCODE = 0
+        & $OnTimeSetup -Sample
+        if ($LASTEXITCODE -ne 0) { throw "setup-ontime.ps1 exited with $LASTEXITCODE" }
+    }
+    catch {
+        Write-Host ""
+        Write-Host "WARNING: The OnTime sample data could not be downloaded (the BTS site may be"
+        Write-Host "unreachable): $($_.Exception.Message)"
+        Write-Host "Setup continues; the OnTime catalog will be empty, FoodMart is not affected."
+        Write-Host "To load it later:"
+        Write-Host "  .\clickhouse\scripts\setup-ontime.ps1 -Sample; docker compose up ontime-init"
+        $OnTimeNote = "download failed"
+    }
+}
 
 # ============================================================
 # Start containers
@@ -837,6 +863,13 @@ if ([string]::IsNullOrWhiteSpace($OnTimeInitContainer)) {
     Fail "OnTime initialization container was not created."
 }
 
+# The server no longer waits for it, so "compose up -d" can return while it is still loading.
+for ($i = 0; $i -lt 1800; $i++) {
+    $State = (& docker inspect --format='{{.State.Status}}' $OnTimeInitContainer).Trim()
+    if ($State -eq "exited") { break }
+    Start-Sleep -Seconds 1
+}
+
 $OnTimeExitCode = (
     & docker inspect `
         --format='{{.State.ExitCode}}' `
@@ -870,7 +903,10 @@ if ([string]::IsNullOrWhiteSpace($OnTimeRows)) {
 $OnTimeRowCount = [long]$OnTimeRows
 
 if ($OnTimeRowCount -eq 0) {
-    Fail "OnTime table does not contain any rows."
+    if ([string]::IsNullOrEmpty($OnTimeNote)) {
+        Fail "OnTime table does not contain any rows."
+    }
+    Write-Host "OnTime table is empty ($OnTimeNote)."
 }
 
 Write-Host "OnTime rows: $($OnTimeRowCount.ToString('N0'))"
@@ -1016,7 +1052,13 @@ Write-Host "  - OnTime"
 Write-Host ""
 
 Write-Host "OnTime rows:"
-Write-Host "  $($OnTimeRowCount.ToString('N0'))"
+if ($OnTimeNote -and $OnTimeRowCount -eq 0) {
+    Write-Host "  0 - sample data $OnTimeNote. To load it:"
+    Write-Host "  .\clickhouse\scripts\setup-ontime.ps1 -Sample; docker compose up ontime-init"
+}
+else {
+    Write-Host "  $($OnTimeRowCount.ToString('N0'))"
+}
 Write-Host ""
 
 if ($AuthState -eq "off") {

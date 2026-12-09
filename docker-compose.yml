@@ -31,9 +31,9 @@ services:
     restart: unless-stopped
     networks:
       - app_network
+    # Not on ontime-init: the OnTime sample data is optional, and a failed or skipped load must not
+    # keep the server from starting (FoodMart needs nothing from ClickHouse).
     depends_on:
-      ontime-init:
-        condition: service_completed_successfully
       synthetic-init:
         condition: service_completed_successfully
 
@@ -83,8 +83,8 @@ services:
       EMONDRIAN_SYN_WRITER_PASSWORD: ${EMONDRIAN_SYN_WRITER_PASSWORD:-}
       EMONDRIAN_SYN_READER_PASSWORD: ${EMONDRIAN_SYN_READER_PASSWORD:-}
     depends_on:
-      ontime-init:
-        condition: service_completed_successfully
+      clickhouse:
+        condition: service_healthy
     entrypoint: ["/bin/bash", "/init-synthetic.sh"]
     restart: "no"
 

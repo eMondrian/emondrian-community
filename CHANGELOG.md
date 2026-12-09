@@ -14,6 +14,17 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.09
+
+Server `10.0.104` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Setup and the compose file only (run `git pull` and `docker compose up -d`). The server image, the modules, the web tools, the Dashboard and the entry page are unchanged.
+
+- **The server starts without the OnTime sample data.** The BTS site the sample comes from (`transtats.bts.gov`) currently resets connections. Setup stopped there, and even a manual `docker compose up -d` left the server, the entry page and the gateway in *Created*, because they waited for the OnTime load to succeed. Now nothing waits for it: a failed download is a warning, the OnTime catalog stays empty until it is loaded, and FoodMart is not affected.
+- **`./setup.sh --skip-ontime`** (Windows: `-SkipOnTime`, or `SKIP_ONTIME=1`) skips the sample on purpose. Load it later with `./clickhouse/scripts/setup-ontime.sh --sample && docker compose up ontime-init`.
+- **A re-run of setup no longer needs the BTS site** when the sample file is already downloaded, and `ONTIME_BASE_URL` points the download at a copy of the BTS files elsewhere.
+- **README:** the memory the stack needs (about 4 GB for the containers, 8 GB host comfortable), and that Quick Start starts the whole stack, with the authentication gateway and Keycloak.
+
 ## 2026.12.08
 
 Server `10.0.104` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`

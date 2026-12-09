@@ -5,7 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLICKHOUSE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DATA_DIR="$CLICKHOUSE_DIR/datasets/ontime"
 
-BASE_URL="https://transtats.bts.gov/PREZIP/"
+# ONTIME_BASE_URL: a mirror with the same file names, for when the BTS site is unreachable
+BASE_URL="${ONTIME_BASE_URL:-https://transtats.bts.gov/PREZIP/}"
 
 DEFAULT_SAMPLE_YEAR="2022"
 DEFAULT_SAMPLE_MONTH="1"
@@ -169,6 +170,19 @@ require_command sort
 require_command unzip
 
 mkdir -p "$DATA_DIR"
+
+# Every requested month already unpacked: nothing to download, so the BTS site is not asked at all
+# (it is not always reachable, and a re-run of setup should not depend on it).
+if [[ "$MODE" != "full" ]]; then
+  missing=0
+  for month in "${MONTHS[@]}"; do
+    compgen -G "$DATA_DIR/*_${YEAR}_${month}.csv" >/dev/null || missing=1
+  done
+  if (( missing == 0 )); then
+    echo "==> OnTime CSV files for ${YEAR} months ${MONTHS[*]} are already in $DATA_DIR"
+    exit 0
+  fi
+fi
 
 AVAILABLE_FILE="$(mktemp)"
 SELECTED_FILE="$(mktemp)"

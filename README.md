@@ -35,6 +35,7 @@ It provides an analytical layer on top of relational databases, allowing users t
 - Administrator / `sudo` rights — needed to install Docker and to start containers
 - **Port 80 must be free** — or pick another one. The web front door binds it, so an existing web server (IIS, Apache, nginx) will stop the setup; copy `.env.example` to `.env` and change `EMONDRIAN_PORT` there to use a different port instead (see [Quick Start](#quick-start))
 - **One installation per Docker host.** The containers have fixed names (`emondrian_service`, `emondrian_entry`, `emondrian_auth_gateway`, ...), by which they find each other, so a second copy of this repository on the same host cannot run beside the first: it stops with "container name ... is already in use", or, from a directory of the same name, replaces the first one's containers. Use a separate host or virtual machine for a second installation (a test copy next to a production one, for instance).
+- About **4 GB** of memory for the containers: the whole stack takes about 2.5 GB with the OnTime sample not loaded (eMondrian ~0.8 GB, Keycloak ~0.6 GB, ClickHouse ~0.5 GB, the rest ~0.6 GB), and ClickHouse needs 1–2 GB more with it. A host with **8 GB** RAM is comfortable
 - About **4 GB** of free disk space, and roughly **1.5 GB** of downloads on the first run (container images, including the authentication gateway and Keycloak, plus a ~26 MB sample dataset that expands to ~230 MB on disk)
 
 Docker is installed automatically by the quick-start script if it is not already available.
@@ -77,6 +78,25 @@ The script installs Docker if needed, downloads a sample flight-data set, starts
 the containers and loads the data. Expect a few minutes on the first run, most of
 it spent downloading and building the authentication images. Re-running it is
 safe — data already imported is skipped, settings already made are kept.
+
+It starts the **whole stack**: the server, the web tools, ClickHouse, and the
+authentication gateway with Keycloak and its database, switched off until you
+turn it on. The setup writes `COMPOSE_FILE` to `.env`, so a later
+`docker compose ...` in this directory includes all of it.
+
+**The OnTime sample is optional.** It comes from the US Bureau of
+Transportation Statistics (`transtats.bts.gov`), which does not always accept
+connections. If the download fails the setup warns and carries on: everything
+works, FoodMart has its data, and the OnTime catalog is empty. Skip it on
+purpose with `./setup.sh --skip-ontime` (Windows: `-SkipOnTime`). Load it
+later with:
+
+```bash
+./clickhouse/scripts/setup-ontime.sh --sample && docker compose up ontime-init
+```
+
+A copy of the BTS files elsewhere, with the same file names, can be used by
+setting `ONTIME_BASE_URL` to its address for that command.
 
 **Authentication starts switched off**: everybody who reaches the server gets in
 without logging in, with all rights, so you can try everything at once. Switch it

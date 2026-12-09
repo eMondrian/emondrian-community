@@ -7,6 +7,21 @@ cd "$SCRIPT_DIR"
 
 DOCKER=(docker)
 
+# --skip-ontime (or SKIP_ONTIME=1): do not download the OnTime sample data. The OnTime catalog is
+# then empty; FoodMart works without it. A failed download has the same effect, with a warning.
+SKIP_ONTIME="${SKIP_ONTIME:-0}"
+for arg in "$@"; do
+    case "$arg" in
+        --skip-ontime) SKIP_ONTIME=1 ;;
+        -h|--help)
+            echo "Usage: ./setup.sh [--skip-ontime]"
+            echo "  --skip-ontime  do not download the OnTime sample data (also: SKIP_ONTIME=1)"
+            exit 0 ;;
+        *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
+    esac
+done
+ONTIME_NOTE=""
+
 # ============================================================
 # Helpers
 # ============================================================
@@ -422,8 +437,16 @@ echo "Docker Compose configuration: OK"
 
 header "Preparing OnTime sample dataset"
 
-if ! ./clickhouse/scripts/setup-ontime.sh --sample; then
-    fail "Failed to prepare the OnTime sample dataset."
+if [ "$SKIP_ONTIME" = "1" ]; then
+    echo "Skipped (--skip-ontime): the OnTime catalog will be empty."
+    ONTIME_NOTE="skipped"
+elif ! ./clickhouse/scripts/setup-ontime.sh --sample; then
+    echo
+    echo "WARNING: The OnTime sample data could not be downloaded (the BTS site may be"
+    echo "unreachable). Setup continues; the OnTime catalog will be empty, FoodMart is not"
+    echo "affected. To load it later:"
+    echo "  ./clickhouse/scripts/setup-ontime.sh --sample && docker compose up ontime-init"
+    ONTIME_NOTE="download failed"
 fi
 
 # ============================================================
@@ -520,6 +543,12 @@ if [ -z "$ONTIME_INIT_CONTAINER" ]; then
     fail "OnTime initialization container was not created."
 fi
 
+# The server no longer waits for it, so "compose up -d" can return while it is still loading.
+for _ in $(seq 1 1800); do
+    [ "$("${DOCKER[@]}" inspect --format='{{.State.Status}}' "$ONTIME_INIT_CONTAINER")" = "exited" ] && break
+    sleep 1
+done
+
 ONTIME_EXIT_CODE="$(
     "${DOCKER[@]}" inspect \
         --format='{{.State.ExitCode}}' \
@@ -555,7 +584,10 @@ if ! [[ "$ONTIME_ROWS" =~ ^[0-9]+$ ]]; then
 fi
 
 if [ "$ONTIME_ROWS" -eq 0 ]; then
-    fail "OnTime table does not contain any rows."
+    if [ -z "$ONTIME_NOTE" ]; then
+        fail "OnTime table does not contain any rows."
+    fi
+    echo "OnTime table is empty ($ONTIME_NOTE)."
 fi
 
 echo "OnTime rows: $ONTIME_ROWS"
@@ -676,7 +708,12 @@ echo "  - OnTime"
 echo
 
 echo "OnTime rows:"
-echo "  $ONTIME_ROWS"
+if [ -n "$ONTIME_NOTE" ] && [ "$ONTIME_ROWS" -eq 0 ]; then
+    echo "  0 - sample data $ONTIME_NOTE. To load it:"
+    echo "  ./clickhouse/scripts/setup-ontime.sh --sample && docker compose up ontime-init"
+else
+    echo "  $ONTIME_ROWS"
+fi
 echo
 
 if [ "$AUTH_STATE" = off ]; then
