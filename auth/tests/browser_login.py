@@ -135,9 +135,17 @@ def login(source=None):
         parser = Forms()
         parser.feed(page)
         form = next((f for f in parser.forms if any(k == "password" for _, k, _ in f["inputs"])), None)
+        # The first sign-in through an external provider: the name and e-mail it sent, taken as
+        # they are (blank names filled in)
+        review = next((f for f in parser.forms if {"email", "firstName"} <= {n for n, _, _ in f["inputs"]}
+                       and not form), None)
         saml = next((f for f in parser.forms if any(n in ("SAMLRequest", "SAMLResponse") for n, _, _ in f["inputs"])), None)
         if form:
             status, url, page = submit(url, form, fill_login=True)
+        elif review:
+            review = dict(review, inputs=[(n, k, v or ("Test" if n in ("firstName", "lastName") else v))
+                                          for n, k, v in review["inputs"]])
+            status, url, page = submit(url, review, fill_login=False)
         elif saml:
             status, url, page = submit(url, saml, fill_login=False)
         elif parser.forms and re.search(r"forms\[0\]\.submit\(\)", page):
@@ -146,7 +154,12 @@ def login(source=None):
             status, url, page = submit(url, parser.forms[0], fill_login=False)
         else:
             error = re.search(r'class="[^"]*(?:alert-error|kc-feedback-text|error)[^"]*"[^>]*>(.*?)<', page, re.S)
-            print(f"FAIL | unexpected page '{parser.title}'" + (f": {error.group(1).strip()}" if error else ""))
+            message = re.search(r'id="kc-error-message".*?<p[^>]*>(.*?)</p>', page, re.S)
+            text = re.sub(r"\s+", " ", message.group(1)).strip() if message else (error.group(1).strip() if error else "")
+            if os.environ.get("EXPECT_REFUSED"):
+                print(f"OK   | refused as expected | {text[:120]}")
+                return False
+            print(f"FAIL | unexpected page '{parser.title}'" + (f": {text}" if text else ""))
             return None
     print("FAIL | login did not come back to eMondrian")
     return None
@@ -154,6 +167,8 @@ def login(source=None):
 
 def main():
     result = login(SOURCE)
+    if result is False:
+        return 0  # refused, as EXPECT_REFUSED said
     if result is None:
         return 1
     status, page = result

@@ -1,4 +1,5 @@
-# Keycloak as broker: Active Directory plus an external provider over OIDC and over SAML
+# Keycloak as broker: Active Directory plus an external provider over OIDC (creates accounts) and
+# over SAML (links to existing accounts only)
 sources:
   - name: testenv-ad
     type: ldap
@@ -16,6 +17,8 @@ sources:
     issuer: http://{TESTENV_HOST}:{TESTENV_IDP_PORT}/realms/partner
     client_id: emondrian-broker
     client_secret_file: partner-oidc-secret
+    # Trusted in the tests: a partner user without an account gets one
+    allow_signup: true
   - name: partner-saml
     type: saml
     preset: generic
@@ -24,3 +27,6 @@ sources:
     username_attribute: username
     groups_attribute: groups
     username_template: ${ATTRIBUTE.username}@saml
+    # Not trusted: links to an existing account only (none exists for pat@saml: refused)
+
+default_groups: [emondrian-viewers]

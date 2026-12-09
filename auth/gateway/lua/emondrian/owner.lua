@@ -61,36 +61,46 @@ local function get(url, token)
   return cjson.decode(res.body)
 end
 
--- Returns the user's current groups (Keycloak group paths, then the provider's external_groups);
--- or nil and "gone" (no such user, or disabled); or nil and "unavailable" (Keycloak could not be
--- asked), which the caller refuses too.
-function M.current(user)
+-- One user of the realm whose user name (or, with by = "email", e-mail address) is `name`,
+-- compared without case; or nil and "gone" (none, several, or disabled); or nil and
+-- "unavailable".
+local function lookup(token, name, by)
   local check = config.owner_check
-  local token = service_token()
-  if not token then
-    return nil, "unavailable"
-  end
-  local users, err = get(check.users .. "?" .. ngx.encode_args({ username = user, exact = "true",
-                                                                   briefRepresentation = "false" }), token)
+  local query = by == "upn" and { q = "upn:" .. name } or { [by] = name }
+  query.exact = "true"
+  query.briefRepresentation = "false"
+  local users, err = get(check.users .. "?" .. ngx.encode_args(query), token)
   if type(users) ~= "table" then
     raw_log(ngx.ERR, "owner check: user lookup failed (" .. tostring(err or "?") .. ")")
     return nil, "unavailable"
   end
   local found
   for _, u in ipairs(users) do
-    if type(u.username) == "string" and u.username:lower() == user:lower() then
+    local value = u.username
+    if by == "email" then
+      value = u.email
+    elseif by == "upn" then
+      local attributes = type(u.attributes) == "table" and u.attributes or {}
+      value = type(attributes.upn) == "table" and attributes.upn[1] or attributes.upn
+    end
+    if type(value) == "string" and value:lower() == name:lower() then
+      if found then
+        return nil, "gone"  -- two accounts with this e-mail: nobody can tell which one is meant
+      end
       found = u
     end
   end
-  if not found then
+  if not found or found.enabled == false then
     return nil, "gone"
   end
-  if found.enabled == false then
-    return nil, "gone"
-  end
-  local groups
-  groups, err = get(check.users .. "/" .. found.id .. "/groups?" .. ngx.encode_args({ briefRepresentation = "true",
-                                                                                      max = "1000" }), token)
+  return found
+end
+
+-- The groups of a found user: Keycloak group paths, then the providers' groups.
+local function groups_of(token, found)
+  local check = config.owner_check
+  local groups, err = get(check.users .. "/" .. found.id .. "/groups?" .. ngx.encode_args({ briefRepresentation = "true",
+                                                                                            max = "1000" }), token)
   if type(groups) ~= "table" then
     raw_log(ngx.ERR, "owner check: group lookup failed (" .. tostring(err or "?") .. ")")
     return nil, "unavailable"
@@ -101,14 +111,66 @@ function M.current(user)
       paths[#paths + 1] = g.path
     end
   end
-  -- Groups of an external identity provider, which its mappers keep in the attribute
-  -- external_groups (forwarded as top-level paths, like at login). Keycloak updates the attribute
-  -- only when the user logs in through the provider again.
+  -- Groups of the external identity providers, which their mappers keep in the attributes
+  -- groups_from_<source> (forwarded as /<source>/<group>, like at login). Keycloak updates a
+  -- provider's attribute only when the user logs in through that provider again.
   local attributes = type(found.attributes) == "table" and found.attributes or {}
-  for _, group in ipairs(identity.external_groups(attributes.external_groups_source, attributes.external_groups)) do
+  local external = {}
+  for name, values in pairs(attributes) do
+    local source = type(name) == "string" and name:match("^groups_from_(.+)$")
+    if source then
+      external[source] = values
+    end
+  end
+  for _, group in ipairs(identity.external_groups(external)) do
     paths[#paths + 1] = group
   end
   return paths
+end
+
+-- Returns the user's current groups (Keycloak group paths, then the providers' groups);
+-- or nil and "gone" (no such user, or disabled); or nil and "unavailable" (Keycloak could not be
+-- asked), which the caller refuses too.
+function M.current(user)
+  local token = service_token()
+  if not token then
+    return nil, "unavailable"
+  end
+  local found, reason = lookup(token, user, "username")
+  if not found then
+    return nil, reason
+  end
+  return groups_of(token, found)
+end
+
+-- The account an EffectiveUserName names (effective_user.lua): by user name, else by Active
+-- Directory's user principal name (attribute upn), else by e-mail address. Power BI sends the
+-- user principal name, ivan@corp.com, of a directory account named ivan. Returns the account's user name and groups; or nil and "gone"
+-- or "unavailable", as above.
+function M.find(name)
+  local token = service_token()
+  if not token then
+    return nil, "unavailable"
+  end
+  local found, reason = lookup(token, name, "username")
+  if name:find("@", 1, true) then
+    -- An Active Directory account by its user principal name, then any account by its e-mail
+    for _, by in ipairs({ "upn", "email" }) do
+      if found or reason ~= "gone" then
+        break
+      end
+      found, reason = lookup(token, name, by)
+    end
+  end
+  if not found then
+    return nil, reason
+  end
+  local groups
+  groups, reason = groups_of(token, found)
+  if not groups then
+    return nil, reason
+  end
+  return found.username, groups
 end
 
 return M

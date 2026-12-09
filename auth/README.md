@@ -107,8 +107,10 @@ Without an `smtp:` section the realm's mail settings are left as they are.
 
 ### Active Directory or LDAP
 
-Users stay in the directory; Keycloak checks their password there at every login and copies
-nothing. Add a source to `identity.yml`:
+The directory stays in charge: Keycloak checks the password there at every login, and reads the
+account's state (a disabled account cannot log in) and groups there again each time. At a user's
+first login, Keycloak copies the account into its own database, one user at a time; it never
+copies the directory in bulk and never writes to it. Add a source to `identity.yml`:
 
 ```yaml
 sources:
@@ -156,30 +158,6 @@ mondrian.security.license.manage=/emondrian-admins,/BI-Admins
 Users log in with their account name (`jdoe`); `attributes: username_attribute: userPrincipalName`
 switches to `jdoe@corp.example.com`. Nested groups count. A disabled account cannot log in.
 
-### External identity providers (Entra ID, Google, Okta, ADFS, SAML)
-
-A source of `type: oidc` or `type: saml` in `identity.yml` adds a button to the login page (see the
-commented example there). **Every user must already have an account in Keycloak**: signing in
-through a provider never creates one, and somebody the provider knows but Keycloak does not is
-refused with a page saying to ask the administrator (Keycloak answers 401). With
-`link_by_email: true` on a source, a sign-in is linked to the account with the same e-mail address
-(or user name): create the account (admin console, or the MCP tool `create_user` with the
-person's e-mail) and the person signs in with the provider. Set it only for a provider you trust to
-verify e-mail addresses, such as your own Entra ID tenant; never for one where anybody can make an
-account with any address. Without it, only accounts an administrator linked by hand are let in
-(*Users* → the user → *Identity provider links*). Users of Active Directory or LDAP count as being
-in Keycloak: they are looked up in the directory.
-
-These users have no password in Keycloak, so they sign in through the provider in the browser,
-with MCP OAuth and with the device code, and **Excel and Power BI need a personal access token**
-(`PUBLIC_URL/account/tokens`), checked against the account at every use. The provider's groups
-(`groups_claim`, SAML `groups_attribute`) reach eMondrian under the source's name,
-`/<source>/<group>` (`/entra/BI-Users`; a `/`, `,` or `%` in a group name is written `%2F`,
-`%2C`, `%25`), so a provider can never grant a Keycloak group or a server group: a provider group
-called `emondrian-admins` is `/entra/emondrian-admins`. A personal token gets them as of the
-user's last login through the provider; disabling the account in Keycloak stops its tokens within
-30 seconds.
-
 ## Roles
 
 Every user who logs in gets in. The gateway passes the user name and the user's groups on to
@@ -223,7 +201,9 @@ the rights name the three groups setup creates in Keycloak:
 | `/emondrian-viewers` | read schemas and the catalog registry |
 
 Querying data needs no server right. A user in none of these groups (or of the groups you add)
-logs in and queries data, but cannot read or edit schemas, read logs or install a licence key.
+logs in and queries data, but cannot read or edit schemas, read logs or install a licence key. A
+user in **no group at all** is forwarded in `default_groups` of `identity.yml` instead
+(`[emondrian-viewers]` after setup; remove the line for no groups).
 Add your directory's groups to the lines, e.g. `mondrian.security.schema.read=/emondrian-viewers,/BI-Users`,
 and save: the server reads the file again at the next request, no restart. A higher right
 includes the lower (`schema.write` includes `schema.read`). Only `mondrian.security.*` lines
@@ -275,8 +255,7 @@ seconds, the gateway asks Keycloak whether the owner still exists and is enabled
 it is in now, with its own service account `emondrian-gateway-lookup` (Keycloak's `view-users`
 only). A deleted or disabled owner's token stops working and a changed group applies within 30
 seconds. While Keycloak cannot be reached, a token whose last check is older than 30 seconds is
-refused. A user who signs in through an external identity provider and is not kept in Keycloak
-cannot use personal tokens (see *External identity providers* above).
+refused.
 
 ### REST API (JSON)
 

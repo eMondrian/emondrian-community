@@ -14,6 +14,7 @@ PUBLIC_URL, IDENTITY_FILE (default /config/identity.yml), SECRETS_DIR (default /
 GATEWAY_CONFIG (default /generated/gateway.json).
 """
 import glob
+import ipaddress
 import json
 import os
 import re
@@ -45,19 +46,39 @@ SOURCE_TYPES = ("ldap", "oidc", "saml", "local")
 # has authenticated the user. The last two need no Keycloak.
 MODES = ("broker", "oidc-direct", "trusted-proxy")
 TRUSTSTORE_DIR = os.environ.get("TRUSTSTORE_DIR", "/truststore")
-# User attribute holding the groups an external identity provider sends; the `emondrian` client
-# scope puts it into tokens as the claim of the same name
+# Groups an external identity provider sends: its groups mapper keeps them, at every login through
+# it, in the user attribute groups_from_<source> (one per provider, so that a login through one
+# provider never removes the groups another sent); the `emondrian` client scope puts each into
+# tokens as external_groups.<source> (a JSON object, source -> groups), which the gateway forwards
+# as /<source>/<group>: a provider can never name a Keycloak group
+PROVIDER_GROUPS_PREFIX = "groups_from_"
+# Active Directory's userPrincipalName, read into this user attribute (admin-only)
+UPN_ATTRIBUTE = "upn"
 EXTERNAL_GROUPS = "external_groups"
-# The source (identity provider alias) that set external_groups at the user's last login: the
-# gateway forwards those groups as /<source>/<group>, so a provider can never name a Keycloak group
-EXTERNAL_SOURCE = "external_groups_source"
-# First-login flows of external providers: no user is ever created, every user must exist in
-# Keycloak (or the directory) already. link_by_email: true on a trusted source links to the
-# existing user with the same e-mail or user name; otherwise only accounts an administrator linked.
-FLOW_LINK_EXISTING = "emondrian link existing user"
-FLOW_DENY_NEW = "emondrian existing links only"
-DENY_MESSAGE = ("You have no account in eMondrian yet. Ask its administrator to create one for you"
-                " (with your e-mail address), then sign in again.")
+# Before 2026.12: one attribute for every provider, labelled with the provider of the last login
+LEGACY_GROUP_ATTRIBUTES = ("external_groups", "external_groups_source")
+# First-login flows of external providers, copies of Keycloak's "first broker login":
+# - the person reviews the name and e-mail the provider sent and may change them, e.g. to the
+#   e-mail of the eMondrian account they have already (user@consenso.com for a login with
+#   user@gmail.com);
+# - an account with that e-mail or user name exists: the person confirms linking it and proves it is
+#   theirs, by the link in an e-mail to the account's address (smtp in identity.yml) or by logging
+#   in to it (its password, or a provider already linked to it); nothing skips that;
+# - no such account: created (FLOW_SIGNUP, allow_signup: true on trusted providers only) or refused
+#   (FLOW_LINK_ONLY).
+FIRST_BROKER_LOGIN = "first broker login"
+FLOW_SIGNUP = "emondrian first login sign-up"
+FLOW_LINK_ONLY = "emondrian first login link only"
+# The flows of 2026.11 (no account was ever created), removed once no provider uses them
+OLD_FLOWS = ("emondrian link existing user", "emondrian existing links only")
+# Shown by FLOW_LINK_ONLY when no account has the e-mail or user name the person entered: Keycloak's
+# message federatedIdentityUnavailableMessage ({0} the user name, {1} the provider), replaced in
+# the realm's English texts
+DENY_MESSAGE_KEY = "federatedIdentityUnavailableMessage"
+DENY_MESSAGE = ("There is no eMondrian account with the e-mail address or user name you entered."
+                " Sign in again through {1} and enter, on the page that follows, the e-mail address"
+                " of the eMondrian account you have: you can then link this sign-in to it. Without an"
+                " account, ask the administrator of eMondrian for one.")
 
 
 class ConfigError(Exception):
@@ -98,15 +119,20 @@ class Keycloak:
                     raise ConfigError(f"Keycloak at {KEYCLOAK_URL} is not reachable: {e}")
                 time.sleep(3)
 
-    def call(self, method, path, body=None, query=None):
+    def call(self, method, path, body=None, query=None, text=False):
+        """text: body is sent as text/plain (e.g. a realm's localization text), not as JSON."""
         if time.time() > self.token_expires:
             self._login()
         url = f"{KEYCLOAK_URL}/admin/realms/{REALM}{path}"
         if query:
             url += "?" + urllib.parse.urlencode(query)
-        data = json.dumps(body).encode() if body is not None else None
+        if text:
+            data = body.encode()
+        else:
+            data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(url, data, method=method, headers={
-            "Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+            "Authorization": f"Bearer {self.token}",
+            "Content-Type": "text/plain; charset=utf-8" if text else "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 raw = r.read()
@@ -239,8 +265,11 @@ def ldap_component(source, s, realm_id, kerberos=None):
         "uuidLDAPAttribute": one(s["uuid_attribute"]),
         "krbPrincipalAttribute": one(""),
         "pagination": one(True),
-        # Users are looked up in the directory at every login and never copied into Keycloak
-        "importEnabled": one(False),
+        # A user is copied into Keycloak at their first login (or lookup), one at a time, never in
+        # bulk (no periodic sync): Keycloak then holds every account, so that a login through an
+        # external provider can be linked to it. The directory stays the source of the password,
+        # the account's state and the groups (read-only, read again at every login).
+        "importEnabled": one(True),
         "editMode": one("READ_ONLY"),
         "syncRegistrations": one(False),
         "trustEmail": one(False),
@@ -277,6 +306,12 @@ def ldap_mappers(source, s):
         attribute("last name", s["last_name_attribute"], "lastName"),
         attribute("email", s["email_attribute"], "email"),
     ]
+    if s["vendor"] == "ad" and s["username_attribute"] != "userPrincipalName":
+        # The user principal name (ivan@corp.com), which Power BI names a report viewer by
+        # (EffectiveUserName): the gateway finds the account by it (owner.lua)
+        # Stored when the account is copied (not read from the directory each time), so that
+        # Keycloak's search by attribute finds it
+        mappers.append(attribute("user principal name", "userPrincipalName", UPN_ATTRIBUTE, always_read=False))
     if s["account_controls_mapper"]:
         mappers.append({"name": "account controls", "providerId": "msad-user-account-control-mapper",
                         "config": {}})
@@ -422,8 +457,12 @@ def import_config(kc, source, provider_id, url):
 
 def idp_common(source, config):
     config.update({
-        "syncMode": "FORCE",
-        # Every user must exist in Keycloak: never a transient user (FLOW_* for the first login)
+        # The provider's name and e-mail are taken at the account's creation only (IMPORT): a
+        # login through a provider never changes an account it is linked to (user@consenso.com
+        # stays user@consenso.com when it logs in with user@gmail.com; a directory account cannot
+        # be changed at all). Only the groups mapper updates at every login (FORCE).
+        "syncMode": "IMPORT",
+        # Every user is kept in Keycloak: never a transient user
         "doNotStoreUsers": "false",
         "hideOnLoginPage": str(source.get("hidden", False)).lower(),
         "guiOrder": str(source.get("priority", 0)),
@@ -433,44 +472,89 @@ def idp_common(source, config):
         "displayName": source.get("display_name", source["name"]),
         "providerId": source["type"],
         "enabled": bool(source.get("enabled", True)),
-        # A trusted source's e-mail is taken as verified, so that it can link to the existing user
+        # A trusted OIDC provider's e-mail is taken as verified on the accounts it creates (Keycloak
+        # 26 uses it for nothing else: linking an existing account is always proven)
         "trustEmail": bool(source.get("link_by_email", False)),
         "storeToken": False,
         "linkOnly": False,
-        "firstBrokerLoginFlowAlias": FLOW_LINK_EXISTING if source.get("link_by_email", False) else FLOW_DENY_NEW,
+        "firstBrokerLoginFlowAlias": FLOW_SIGNUP if source.get("allow_signup", False) else FLOW_LINK_ONLY,
         "config": {k: str(v) for k, v in config.items() if v is not None},
     }
 
 
-def source_mapper(source):
-    """Sets external_groups_source to this source's name at every login through it."""
-    return {"name": "groups source", "identityProviderMapper": "hardcoded-attribute-idp-mapper",
-            "config": {"attribute": EXTERNAL_SOURCE, "attribute.value": source["name"], "syncMode": "FORCE"}}
+def groups_attribute(source):
+    """The user attribute in which this provider's groups mapper keeps its groups."""
+    return PROVIDER_GROUPS_PREFIX + source["name"]
+
+
+def check_provider_options(source):
+    for key in ("allow_signup", "link_by_email"):
+        if key in source and not isinstance(source[key], bool):
+            raise ConfigError(f"source {source['name']}: {key} must be true or false")
+
+
+def flow_executions(kc, alias):
+    return kc.call("GET", f"/authentication/flows/{urllib.parse.quote(alias, safe='')}/executions")
+
+
+def copy_first_broker_login(kc, alias, description):
+    kc.call("POST", f"/authentication/flows/{urllib.parse.quote(FIRST_BROKER_LOGIN, safe='')}/copy",
+            {"newName": alias})
+    flow = next(f for f in kc.call("GET", "/authentication/flows") if f["alias"] == alias)
+    kc.call("PUT", f"/authentication/flows/{flow['id']}", dict(flow, description=description))
+
+
+def set_requirement(kc, alias, execution, requirement):
+    if execution.get("requirement") != requirement:
+        kc.call("PUT", f"/authentication/flows/{urllib.parse.quote(alias, safe='')}/executions",
+                dict(execution, requirement=requirement))
 
 
 def ensure_first_login_flows(kc):
-    """The two first-login flows of external providers (FLOW_*): neither creates a user."""
-    flows = {f["alias"]: f for f in kc.call("GET", "/authentication/flows")}
-    for alias, providers in ((FLOW_LINK_EXISTING, ["idp-detect-existing-broker-user", "idp-auto-link"]),
-                             (FLOW_DENY_NEW, ["deny-access-authenticator"])):
-        if alias not in flows:
-            kc.call("POST", "/authentication/flows", {"alias": alias, "providerId": "basic-flow", "topLevel": True,
-                                                      "builtIn": False,
-                                                      "description": "eMondrian: no new users at a provider's first login"})
-            log(f"authentication flow '{alias}' created")
-        path = f"/authentication/flows/{urllib.parse.quote(alias)}/executions"
-        current = [e.get("providerId") for e in kc.call("GET", path)]
-        if current != providers:
-            for e in kc.call("GET", path):
-                kc.call("DELETE", f"/authentication/executions/{e['id']}")
-            for provider in providers:
-                kc.call("POST", path + "/execution", {"provider": provider})
-        for e in kc.call("GET", path):
-            if e.get("requirement") != "REQUIRED":
-                kc.call("PUT", path, dict(e, requirement="REQUIRED"))
-            if e.get("providerId") == "deny-access-authenticator" and not e.get("authenticationConfig"):
+    """FLOW_SIGNUP and FLOW_LINK_ONLY, made once from Keycloak's own "first broker login" (see
+    the constants); a flow that exists already is left as it is."""
+    flows = {f["alias"] for f in kc.call("GET", "/authentication/flows")}
+    for alias in (FLOW_SIGNUP, FLOW_LINK_ONLY):
+        if alias in flows:
+            continue
+        signup = alias == FLOW_SIGNUP
+        copy_first_broker_login(kc, alias, "eMondrian: review the profile, link an existing account"
+                                + (" or create one" if signup else "; no new accounts"))
+        for e in flow_executions(kc, alias):
+            # Always show the name and e-mail the provider sent, so that the person can enter the
+            # e-mail of the account they have already
+            if e.get("providerId") == "idp-review-profile":
                 kc.call("POST", f"/authentication/executions/{e['id']}/config", {
-                    "alias": "emondrian no account", "config": {"denyErrorMessage": DENY_MESSAGE}})
+                    "alias": f"{alias} review profile", "config": {"update.profile.on.first.login": "on"}})
+            # No second factor asked when the person proves the account by logging in to it: the
+            # realm has none configured; Keycloak's own subflow stays as it is
+        if not signup:
+            # "User creation or linking": instead of creating an account, find the existing one
+            # (by the e-mail or user name), then Keycloak's own handling of it; no account found:
+            # the login is refused
+            executions = flow_executions(kc, alias)
+            creation = next(e for e in executions if e.get("authenticationFlow")
+                            and e["displayName"].endswith("User creation or linking"))
+            create = next(e for e in executions if e.get("providerId") == "idp-create-user-if-unique")
+            kc.call("DELETE", f"/authentication/executions/{create['id']}")
+            kc.call("POST", f"/authentication/flows/{urllib.parse.quote(creation['displayName'], safe='')}"
+                    "/executions/execution", {"provider": "idp-detect-existing-broker-user"})
+            detect = next(e for e in flow_executions(kc, alias)
+                          if e.get("providerId") == "idp-detect-existing-broker-user")
+            kc.call("POST", f"/authentication/executions/{detect['id']}/raise-priority")
+            for e in flow_executions(kc, alias):
+                if e["id"] == detect["id"] or (e.get("authenticationFlow")
+                                               and e["displayName"].endswith("Handle Existing Account")):
+                    set_requirement(kc, alias, e, "REQUIRED")
+        log(f"authentication flow '{alias}' created")
+    # The refusal of FLOW_LINK_ONLY says how to link instead of "contact your administrator"
+    path = f"/localization/en/{DENY_MESSAGE_KEY}"
+    try:
+        current = kc.call("GET", "/localization/en").get(DENY_MESSAGE_KEY)
+    except ConfigError:
+        current = None
+    if current != DENY_MESSAGE:
+        kc.call("PUT", path, DENY_MESSAGE, text=True)
 
 
 def oidc_provider(kc, source):
@@ -496,11 +580,11 @@ def oidc_provider(kc, source):
     groups_claim = source.get("groups_claim", p["groups_claim"])
     mappers = [{"name": "username", "identityProviderMapper": "oidc-username-idp-mapper",
                 "config": {"template": source.get("username_template", "${CLAIM." + username_claim + "}"),
-                           "target": "LOCAL", "syncMode": "FORCE"}}]
+                           "target": "LOCAL", "syncMode": "IMPORT"}}]
     if groups_claim:
         mappers.append({"name": "groups", "identityProviderMapper": "oidc-user-attribute-idp-mapper",
-                        "config": {"claim": groups_claim, "user.attribute": EXTERNAL_GROUPS, "syncMode": "FORCE"}})
-    mappers.append(source_mapper(source))
+                        "config": {"claim": groups_claim, "user.attribute": groups_attribute(source),
+                                   "syncMode": "FORCE"}})
     return idp_common(source, config), mappers
 
 
@@ -510,7 +594,7 @@ def saml_provider(kc, source):
         raise ConfigError(f"source {source['name']}: 'metadata_url' is required")
     config = import_config(kc, source, "saml", source["metadata_url"])
     username_attribute = source.get("username_attribute", p["username_attribute"])
-    groups_attribute = source.get("groups_attribute", p["groups_attribute"])
+    groups_attr = source.get("groups_attribute", p["groups_attribute"])
     config.update({
         # Keycloak's SAML entity ID towards the provider: the realm URL
         "entityId": f"{PUBLIC_URL}/auth/realms/{REALM}",
@@ -530,12 +614,11 @@ def saml_provider(kc, source):
     username = source.get("username_template",
                           "${ATTRIBUTE." + username_attribute + "}" if username_attribute else "${NAMEID}")
     mappers = [{"name": "username", "identityProviderMapper": "saml-username-idp-mapper",
-                "config": {"template": username, "target": "LOCAL", "syncMode": "FORCE"}}]
-    if groups_attribute:
+                "config": {"template": username, "target": "LOCAL", "syncMode": "IMPORT"}}]
+    if groups_attr:
         mappers.append({"name": "groups", "identityProviderMapper": "saml-user-attribute-idp-mapper",
-                        "config": {"attribute.name": groups_attribute, "user.attribute": EXTERNAL_GROUPS,
+                        "config": {"attribute.name": groups_attr, "user.attribute": groups_attribute(source),
                                    "syncMode": "FORCE"}})
-    mappers.append(source_mapper(source))
     return idp_common(source, config), mappers
 
 
@@ -544,9 +627,10 @@ def apply_identity_providers(kc, identity):
     if sources_of(identity, "oidc", "saml"):
         ensure_first_login_flows(kc)
     for source in sources_of(identity, "oidc", "saml"):
+        check_provider_options(source)
         if "store_users" in source:
-            log(f"WARNING source {source['name']}: store_users is not used any more: every user of an external"
-                " provider must exist in Keycloak (link_by_email: true links by e-mail on a trusted source)")
+            log(f"WARNING source {source['name']}: store_users is not used any more: allow_signup: true lets a"
+                " trusted provider create accounts, otherwise a person links the login to an account they have")
         build = oidc_provider if source["type"] == "oidc" else saml_provider
         desired.append((source, *build(kc, source)))
 
@@ -569,59 +653,100 @@ def apply_identity_providers(kc, identity):
                 kc.call("PUT", f"/identity-provider/instances/{alias}/mappers/{old['id']}", dict(body, id=old["id"]))
         for leftover in current.values():
             kc.call("DELETE", f"/identity-provider/instances/{alias}/mappers/{leftover['id']}")
+        log(f"source {alias}: first login {'creates an account' if source.get('allow_signup') else 'links to an existing account only'}"
+            f"{', its e-mail taken as verified' if source.get('link_by_email') else ''}")
         log(f"source {alias}: register at the provider: {broker_url(source)}")
     for alias in existing:
         kc.call("DELETE", f"/identity-provider/instances/{alias}")
         log(f"source {alias}: removed (no longer in identity.yml)")
+    # The flows of 2026.11, now that no provider uses them
+    for flow in kc.call("GET", "/authentication/flows"):
+        if flow["alias"] in OLD_FLOWS:
+            kc.call("DELETE", f"/authentication/flows/{flow['id']}")
+            log(f"authentication flow '{flow['alias']}' removed (replaced by the review-and-link flows)")
 
 
-def ensure_user_profile(kc):
+def apply_email_uniqueness(kc, identity):
+    """With external providers, an e-mail address names one account: a person links a provider's
+    login to their account by entering its e-mail, and Keycloak finds the account by it. Without
+    them duplicates stay allowed (directory accounts that share a mailbox)."""
+    unique = bool(sources_of(identity, "oidc", "saml"))
+    realm = kc.call("GET", "")
+    if realm.get("duplicateEmailsAllowed") == (not unique):
+        return
+    kc.call("PUT", "", {"duplicateEmailsAllowed": not unique})
+    if unique:
+        log("realm: e-mail addresses are unique (external providers link to an account by its e-mail);"
+            " a second account with an e-mail already in use cannot be created or log in")
+    else:
+        log("realm: e-mail addresses may repeat (no external provider)")
+
+
+def ensure_user_profile(kc, identity):
     """Users of external providers often come without e-mail or names: make those optional, and
-    declare external_groups, which only administrators (and the identity provider mappers) may set,
-    so that nobody can add groups to themselves in the account console."""
+    declare groups_from_<source> for every provider, which only administrators (and the
+    provider's mappers) may set, so that nobody can add groups to themselves in the account
+    console. Attributes of providers no longer in identity.yml, and those of before 2026.12, are
+    no longer declared: their values stay in the database but reach no token."""
     profile = kc.call("GET", "/users/profile")
     changed = False
     for attribute in profile["attributes"]:
         if attribute["name"] in ("email", "firstName", "lastName") and attribute.get("required"):
             attribute.pop("required")
             changed = True
-    if not any(a["name"] == EXTERNAL_GROUPS for a in profile["attributes"]):
-        profile["attributes"].append({
-            "name": EXTERNAL_GROUPS, "displayName": "External groups", "multivalued": True,
-            "permissions": {"view": ["admin"], "edit": ["admin"]},
-        })
+    if not any(a["name"] == UPN_ATTRIBUTE for a in profile["attributes"]):
+        profile["attributes"].append({"name": UPN_ATTRIBUTE, "displayName": "User principal name (Active Directory)",
+                                      "permissions": {"view": ["admin"], "edit": ["admin"]}})
         changed = True
-    if not any(a["name"] == EXTERNAL_SOURCE for a in profile["attributes"]):
-        profile["attributes"].append({
-            "name": EXTERNAL_SOURCE, "displayName": "Source of the external groups",
-            "permissions": {"view": ["admin"], "edit": ["admin"]},
-        })
-        changed = True
+    wanted = {groups_attribute(s): s["name"] for s in sources_of(identity, "oidc", "saml")}
+    kept = []
+    for attribute in profile["attributes"]:
+        name = attribute["name"]
+        if name in LEGACY_GROUP_ATTRIBUTES or (name.startswith(PROVIDER_GROUPS_PREFIX) and name not in wanted):
+            changed = True
+            continue
+        kept.append(attribute)
+    profile["attributes"] = kept
+    for name, source in wanted.items():
+        if not any(a["name"] == name for a in kept):
+            kept.append({"name": name, "displayName": f"Groups from {source}", "multivalued": True,
+                         "permissions": {"view": ["admin"], "edit": ["admin"]}})
+            changed = True
     if changed:
         kc.call("PUT", "/users/profile", profile)
-        log("user profile: e-mail and names optional, external_groups admin-only")
+        log("user profile: e-mail and names optional, the providers' groups admin-only")
 
 
-def ensure_external_groups_claim(kc):
-    """Puts external_groups and external_groups_source into the tokens of every client, through
-    the `emondrian` scope."""
+def ensure_external_groups_claim(kc, identity):
+    """Puts every provider's groups into the tokens of every client, through the `emondrian`
+    scope: the claim external_groups.<source> (Keycloak nests a dotted claim name), from the
+    attribute groups_from_<source>. Mappers of providers no longer in identity.yml and those of
+    before 2026.12 are removed."""
     scope = next((s for s in kc.call("GET", "/client-scopes") if s["name"] == "emondrian"), None)
     if scope is None:
         raise ConfigError("client scope 'emondrian' missing; run auth/scripts/reimport-realm.sh")
     path = f"/client-scopes/{scope['id']}/protocol-mappers/models"
-    for name, attribute, multivalued in (("external groups", EXTERNAL_GROUPS, True),
-                                         ("external groups source", EXTERNAL_SOURCE, False)):
-        mapper = {"name": name, "protocol": "openid-connect",
-                  "protocolMapper": "oidc-usermodel-attribute-mapper", "config": {
-                      "user.attribute": attribute, "claim.name": attribute, "multivalued": str(multivalued).lower(),
-                      "aggregate.attrs": "false", "jsonType.label": "String", "id.token.claim": "true",
-                      "access.token.claim": "true", "userinfo.token.claim": "true",
-                      "introspection.token.claim": "true"}}
-        current = next((m for m in kc.call("GET", path) if m["name"] == mapper["name"]), None)
-        if current is None:
-            kc.call("POST", path, mapper)
-        elif current.get("config") != mapper["config"]:
-            kc.call("PUT", f"{path}/{current['id']}", dict(mapper, id=current["id"]))
+    desired = {}
+    for source in sources_of(identity, "oidc", "saml"):
+        name = f"groups from {source['name']}"
+        desired[name] = {"name": name, "protocol": "openid-connect",
+                         "protocolMapper": "oidc-usermodel-attribute-mapper", "config": {
+                             "user.attribute": groups_attribute(source),
+                             "claim.name": f"{EXTERNAL_GROUPS}.{source['name']}", "multivalued": "true",
+                             "aggregate.attrs": "false", "jsonType.label": "String", "id.token.claim": "true",
+                             "access.token.claim": "true", "userinfo.token.claim": "true",
+                             "introspection.token.claim": "true"}}
+    for mapper in kc.call("GET", path):
+        name = mapper["name"]
+        if name in ("external groups", "external groups source") or (name.startswith("groups from ")
+                                                                     and name not in desired):
+            kc.call("DELETE", f"{path}/{mapper['id']}")
+        elif name in desired:
+            wanted = desired.pop(name)
+            if mapper.get("config") != wanted["config"] or mapper.get("protocolMapper") != wanted["protocolMapper"]:
+                kc.call("PUT", f"{path}/{mapper['id']}", dict(wanted, id=mapper["id"]))
+    for mapper in desired.values():
+        kc.call("POST", path, mapper)
 
 
 def ensure_group_paths(kc):
@@ -702,6 +827,18 @@ def warn_plain_group_names(kc):
 
 ADMINS_GROUP = "emondrian-admins"
 REALM_ADMIN_ROLE = "realm-admin"
+
+
+def warn_missing_default_groups(kc, identity):
+    defaults = default_groups_settings(identity)
+    if not defaults:
+        return
+    paths = set(group_paths(kc))
+    for group in defaults:
+        path = "/" + group.strip("/")
+        if path not in paths:
+            log(f"WARNING: default_groups: {path} is no group in Keycloak; it is forwarded all the same")
+    log(f"default_groups: a user in no group is forwarded in {', '.join('/' + g.strip('/') for g in defaults)}")
 
 
 def ensure_admins_realm_admin(kc):
@@ -1061,6 +1198,57 @@ def cors_settings(identity):
     return {"allowed_origins": cleaned}
 
 
+def default_groups_settings(identity):
+    """default_groups in identity.yml: the groups of a user who is in no group at all (no
+    Keycloak or directory group, none sent by a provider), e.g. somebody whose account a trusted
+    provider has just created and sent no role for. Forwarded by the gateway in their place; the
+    user's own groups replace them as soon as there is one. None by default."""
+    groups = identity.get("default_groups")
+    if groups is None:
+        return []
+    if not isinstance(groups, list) or not all(isinstance(g, str) and g.strip("/") and "," not in g for g in groups):
+        raise ConfigError("identity.yml: default_groups must list groups, e.g. [emondrian-viewers]")
+    return groups
+
+
+def power_bi_gateway_settings(identity):
+    """power_bi_gateway in identity.yml: the accounts of the Power BI gateway (on-premises data
+    gateway), the only ones that may send XML/A's EffectiveUserName, and the addresses of its
+    machines, the only ones it may come from; the gateway then forwards the report viewer it
+    names, looked up in Keycloak (mode broker). The addresses are required: the account's password
+    or token alone would let whoever has it act as anybody. None by default: EffectiveUserName is
+    refused.
+
+    Returns {accounts: [...], addresses: [...as written], networks: [{bytes, prefix}]} for the
+    gateway, which compares the caller's address byte by byte (effective_user.lua)."""
+    section = identity.get("power_bi_gateway")
+    if section is None:
+        return {"accounts": [], "addresses": [], "networks": []}
+    if not isinstance(section, dict) or set(section) - {"accounts", "addresses"}:
+        raise ConfigError("identity.yml: power_bi_gateway takes accounts: [user names or /group paths] and "
+                          "addresses: [addresses or networks of the Power BI gateway's machines]")
+    accounts = section.get("accounts") or []
+    if not isinstance(accounts, list) or not all(isinstance(a, str) and a and "," not in a for a in accounts):
+        raise ConfigError("identity.yml: power_bi_gateway.accounts must list user names or /group paths")
+    addresses = section.get("addresses") or []
+    if not isinstance(addresses, list):
+        raise ConfigError("identity.yml: power_bi_gateway.addresses must list addresses or networks")
+    networks = []
+    for entry in addresses:
+        try:
+            net = ipaddress.ip_network(str(entry).strip(), strict=False)
+        except ValueError:
+            raise ConfigError(f"identity.yml: power_bi_gateway.addresses: '{entry}' is not an address or "
+                              "network (10.0.5.20, 10.0.5.0/28, fd00::5)") from None
+        networks.append({"bytes": list(net.network_address.packed), "prefix": net.prefixlen})
+    if accounts and not networks:
+        raise ConfigError("identity.yml: power_bi_gateway.addresses is required: the addresses of the Power BI "
+                          "gateway's machines, the only ones EffectiveUserName is accepted from")
+    if accounts and identity["mode"] != "broker":
+        raise ConfigError("identity.yml: power_bi_gateway needs mode: broker (the viewers are looked up in Keycloak)")
+    return {"accounts": accounts, "addresses": [str(a) for a in addresses], "networks": networks}
+
+
 def open_access_settings(identity):
     """open_access in identity.yml: everybody gets in without logging in, as one guest user in
     the groups listed (a demo or an evaluation; `roles` is the former name of `groups`). Sources stay configured, so switching it off
@@ -1410,6 +1598,10 @@ def gateway_config(identity):
         "idp_aliases": [] if direct else [s["name"] for s in sources_of(identity, "oidc", "saml")],
         # Authentication switched off: every request is this user in these groups
         "open_access": open_access_settings(identity),
+        # A user in no group at all is forwarded in these
+        "default_groups": default_groups_settings(identity),
+        # Who may send EffectiveUserName (the Power BI gateway's accounts)
+        "power_bi_gateway": power_bi_gateway_settings(identity),
     }
 
 
@@ -1439,6 +1631,13 @@ def write_gateway_config(identity, oidc=None, proxy=None, owner_check=None):
         log("WARNING: identity.yml: the roles section (roles.mapping) is not used any more and is "
             "ignored: groups go to eMondrian by full path; server rights are in "
             "auth/security/security.properties, data roles in the schemas. Remove the section.")
+    pbi = config["power_bi_gateway"]
+    if pbi["accounts"] and any(n["prefix"] == 0 for n in pbi["networks"]):
+        log("WARNING: power_bi_gateway.addresses holds a network of every address: EffectiveUserName is "
+            "accepted from anywhere")
+    if pbi["accounts"]:
+        log(f"power_bi_gateway: EffectiveUserName accepted from {', '.join(pbi['accounts'])} only, at "
+            f"{', '.join(pbi['addresses'])}; the viewers are looked up in Keycloak")
     log(f"gateway config written: mode {config['mode']}, groups forwarded by full path")
     return config
 
@@ -1476,8 +1675,8 @@ def apply():
     kc.wait()
     realm = kc.call("GET", "")
     apply_realm_policy(kc, policy_settings(identity))
-    ensure_user_profile(kc)
-    ensure_external_groups_claim(kc)
+    ensure_user_profile(kc, identity)
+    ensure_external_groups_claim(kc, identity)
     ensure_group_paths(kc)
     ensure_offline_access_scope(kc)
     ensure_gateway_client_urls(kc)
@@ -1486,10 +1685,12 @@ def apply():
     ensure_admins_realm_admin(kc)
     apply_password_policy(kc, policy_settings(identity))
     apply_smtp(kc, smtp_settings(identity))
+    apply_email_uniqueness(kc, identity)
     apply_identity_providers(kc, identity)
     apply_mcp(kc, mcp_settings(identity))
     apply_kerberos(kc, identity)
     warn_plain_group_names(kc)
+    warn_missing_default_groups(kc, identity)
     apply_kerberos_login(kc, identity)
     owner_check = ensure_owner_check_client(kc)
     write_gateway_config(identity, owner_check=owner_check)
@@ -1573,7 +1774,8 @@ def check(username=None):
                 failures += 1
     if username:
         try:
-            users = kc.call("GET", "/users", query={"username": username, "exact": "true"})
+            users = kc.call("GET", "/users", query={"username": username, "exact": "true",
+                                                    "briefRepresentation": "false"})
         except ConfigError as e:
             log(f"FAIL | user {username} | lookup failed; a broken source breaks lookups in all "
                 f"sources, fix the failures above first ({e})")
@@ -1585,13 +1787,21 @@ def check(username=None):
             user = users[0]
             source = next((n for n, c in providers.items() if c["id"] == user.get("federationLink")),
                           "?" if user.get("federationLink") else next((x["name"] for x in sources_of(identity, "local")), "Keycloak"))
-            groups = [g["name"] for g in kc.call("GET", f"/users/{user['id']}/groups")]
-            log(f"OK   | user {username} | source {source}, enabled {user['enabled']}, groups {groups}")
+            groups = [g["path"] for g in kc.call("GET", f"/users/{user['id']}/groups")]
+            attributes = user.get("attributes") or {}
+            for s in sources_of(identity, "oidc", "saml"):
+                groups += [f"/{s['name']}/{g}" for g in attributes.get(groups_attribute(s), [])]
+            links = [l["identityProvider"] for l in kc.call("GET", f"/users/{user['id']}/federated-identity")]
+            log(f"OK   | user {username} | source {source}, enabled {user['enabled']}, groups {groups}"
+                f"{', linked to ' + ', '.join(links) if links else ''}")
+            forwarded = groups or ["/" + g.strip("/") for g in config["default_groups"]]
             log(f"     | forwarded to eMondrian | X-Forwarded-User: {user['username']}  "
-                f"X-Forwarded-Groups: {','.join(groups) or '(none)'}")
+                f"X-Forwarded-Groups: {','.join(forwarded) or '(none)'}"
+                f"{'  (default_groups)' if not groups and forwarded else ''}")
     if sources_of(identity, "oidc", "saml"):
         log("     | users of oidc/saml sources can only be checked by logging in "
-            f"({PUBLIC_URL}/?idp=<source>); their groups arrive in the {EXTERNAL_GROUPS} claim")
+            f"({PUBLIC_URL}/?idp=<source>) before they have an account; afterwards as above, with the groups"
+            " their provider sent at their last login through it")
     return failures
 
 

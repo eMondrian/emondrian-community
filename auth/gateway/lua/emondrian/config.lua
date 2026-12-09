@@ -145,7 +145,7 @@ function M.load()
   }
 
   M.username_claim = gateway.username_claim or "preferred_username"
-  -- Directory groups and groups of external identity providers (external_groups)
+  -- Directory groups and groups of external identity providers (external_groups: source -> groups)
   M.groups_claims  = type(gateway.groups_claims) == "table" and gateway.groups_claims or { "groups" }
   M.default_idp    = type(gateway.default_idp) == "string" and gateway.default_idp or nil
   -- Seconds an access token is still accepted after its exp (and before its nbf/iat), for clocks
@@ -160,6 +160,13 @@ function M.load()
   local open = gateway.open_access
   M.open_access = type(open) == "table" and type(open.user) == "string" and type(open.groups) == "table"
                   and open or nil
+  -- default_groups in identity.yml: the groups of a user who is in no group at all
+  M.default_groups = type(gateway.default_groups) == "table" and gateway.default_groups or {}
+  -- power_bi_gateway.accounts in identity.yml: who may send EffectiveUserName (effective_user.lua)
+  -- and power_bi_gateway.addresses, the machines it may come from ({bytes, prefix} per network)
+  local pbi = type(gateway.power_bi_gateway) == "table" and gateway.power_bi_gateway or {}
+  M.power_bi_gateway = type(pbi.accounts) == "table" and pbi.accounts or {}
+  M.power_bi_gateway_networks = type(pbi.networks) == "table" and pbi.networks or {}
   M.idp_aliases    = {}
   for _, alias in ipairs(type(gateway.idp_aliases) == "table" and gateway.idp_aliases or {}) do
     M.idp_aliases[alias] = true

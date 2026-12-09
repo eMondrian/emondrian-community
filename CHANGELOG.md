@@ -14,6 +14,13 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## Unreleased
+
+The authentication gateway and its configuration step (run `git pull`, `docker compose up -d --build` and `./auth/scripts/apply-config.sh`). The server, the modules, the web tools, the Dashboard and the entry page are unchanged.
+
+- **`default_groups`** in `auth/identity.yml`: the groups of a user in no group at all. Setup writes `default_groups: [emondrian-viewers]` (read schemas and the catalog registry) into a new `identity.yml`; add the line to yours for the same. The user's own groups replace them as soon as there is one.
+- **Active Directory and LDAP accounts are copied into Keycloak at the user's first login**, one at a time. The directory still checks the password and holds the account's state and groups, read again at every login; nothing is copied in bulk or written back. `auth/scripts/reimport-realm.sh` now deletes these copies too (they come back at the next login).
+
 ## 2026.12.08
 
 Server `10.0.104` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`

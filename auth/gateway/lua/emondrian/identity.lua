@@ -53,11 +53,16 @@ end
 
 M.group_names = group_names
 
--- Groups of an external identity provider (the claim external_groups, set by Keycloak's provider
--- mappers) are forwarded under the provider's own name, /<source>/<group>, so that a provider can
--- never name a Keycloak group or a server group (a provider group "emondrian-admins" is
--- /entra/emondrian-admins, not /emondrian-admins). A provider's group name is one path segment:
--- "/", "," and "%" in it are written %2F, %2C and %25.
+-- Groups of external identity providers, forwarded under the provider's own name,
+-- /<source>/<group>, so that a provider can never name a Keycloak group or a server group (a
+-- provider group "emondrian-admins" is /entra/emondrian-admins, not /emondrian-admins). A
+-- provider's group name is one path segment: "/", "," and "%" in it are written %2F, %2C and %25.
+--
+-- The claim external_groups is an object, source -> groups: Keycloak keeps every provider's
+-- groups apart (attribute groups_from_<source>), updated at each login through that provider, so
+-- that a person who logs in through several providers gets the groups of all of them. Only the
+-- providers of identity.yml count (config.idp_aliases); a removed provider's groups are dropped.
+-- Tokens of before 2026.12 carry a list with the provider in external_groups_source.
 local EXTERNAL = "external_groups"
 local EXTERNAL_SOURCE = "external_groups_source"
 
@@ -65,27 +70,59 @@ local function segment(s)
   return (one_line(s):gsub("%%", "%%25"):gsub("/", "%%2F"):gsub(",", "%%2C"))
 end
 
-function M.external_groups(source, names)
-  local groups = {}
-  if type(source) == "table" then
-    source = source[1]
-  end
-  if type(source) ~= "string" or source == "" then
-    return groups  -- no source recorded (a login before this release): none until the next login
-  end
+local function names_of(names)
   if type(names) == "string" then
-    names = { names }
+    return { names }
   end
-  for _, name in ipairs(type(names) == "table" and names or {}) do
+  return type(names) == "table" and names or {}
+end
+
+local function add_external(groups, source, names)
+  if type(source) ~= "string" or source == "" or not config.idp_aliases[source] then
+    return
+  end
+  for _, name in ipairs(names_of(names)) do
     if type(name) == "string" and name ~= "" then
       groups[#groups + 1] = "/" .. segment(source) .. "/" .. segment(name)
     end
   end
+end
+
+-- value: the claim external_groups (source -> groups), or the list of before 2026.12 with its
+-- legacy_source. Returns the groups as paths.
+function M.external_groups(value, legacy_source)
+  local groups = {}
+  if type(value) ~= "table" then
+    return groups
+  end
+  if value[1] ~= nil then
+    if type(legacy_source) == "table" then
+      legacy_source = legacy_source[1]
+    end
+    add_external(groups, legacy_source, value)
+    return groups
+  end
+  local sources = {}
+  for source in pairs(value) do
+    if type(source) == "string" then
+      sources[#sources + 1] = source
+    end
+  end
+  table.sort(sources)  -- the same order at every request
+  for _, source in ipairs(sources) do
+    add_external(groups, source, value[source])
+  end
   return groups
+end
+
+-- The groups of a user who is in no group at all (default_groups in identity.yml)
+local function default_groups()
+  return group_names(config.default_groups)
 end
 
 -- Picks the user name and groups out of verified claims (claims.username / claims.groups in
 -- identity.yml, plus external_groups). Returns them, or nil when the claims carry no user name.
+-- A user in no group gets default_groups.
 function M.from_claims(claims)
   local user = claims and claims[config.username_claim]
   if type(user) ~= "string" or user == "" then
@@ -93,7 +130,7 @@ function M.from_claims(claims)
   end
   local groups, seen = {}, {}
   for _, claim in ipairs(config.groups_claims) do
-    local names = claim == EXTERNAL and M.external_groups(claims[EXTERNAL_SOURCE], claims[claim])
+    local names = claim == EXTERNAL and M.external_groups(claims[EXTERNAL], claims[EXTERNAL_SOURCE])
       or group_names(claims[claim])
     for _, group in ipairs(names) do
       if not seen[group] then
@@ -101,6 +138,9 @@ function M.from_claims(claims)
         groups[#groups + 1] = group
       end
     end
+  end
+  if #groups == 0 then
+    groups = default_groups()
   end
   return one_line(user), groups
 end

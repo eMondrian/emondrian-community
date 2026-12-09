@@ -152,6 +152,15 @@ cmd_use() {
         local id; id=$(kc_admin get users -r emondrian -q username=testenv-admin -q exact=true --fields id --format csv --noquotes 2>/dev/null || true)
         [ -n "$id" ] && kc_admin delete "users/$id" -r emondrian >/dev/null
     fi
+    if [ "$profile" = broker-idp ]; then
+        # The sign-up test needs partner users without an account: accounts of an earlier run
+        # lose their link when another profile removes the provider
+        local user id
+        for user in pat quinn; do
+            id=$(kc_admin get users -r emondrian -q username=$user -q exact=true --fields id --format csv --noquotes 2>/dev/null || true)
+            [ -n "$id" ] && kc_admin delete "users/$id" -r emondrian >/dev/null
+        done
+    fi
     AUTH_IDENTITY_FILE=$STATE/identity.yml AUTH_SECRETS_DIR=$SECRETS ./auth/scripts/apply-config.sh 2>&1 \
         | grep -E '^source|mode|kerberos|trusted|ERROR|applied|reloaded' || true
     echo "$profile" > "$STATE/current-profile"
@@ -220,9 +229,9 @@ test_profile() {
         ldap-ad)
             record "$p" env TEST_USER=alice TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/check_auth.py
             record "$p" env TEST_USER=alice TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/browser_login.py
-            expect_check "$p" nina BI-Users               # nested group
-            expect_check "$p" bob BI-Admins
-            expect_check "$p" erin BI-Modelers
+            expect_check "$p" nina /BI-Users              # nested group
+            expect_check "$p" bob /BI-Admins
+            expect_check "$p" erin /BI-Modelers
             expect_check "$p" carol refused               # in no allowed group of the source
             expect_check "$p" dave refused                # disabled
             # Server rights name groups in auth/security/security.properties; the AD groups are not
@@ -241,9 +250,11 @@ test_profile() {
             expect_check "$p" olga refused ;;
         broker-idp)
             record "$p" env TEST_USER=alice TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/browser_login.py
+            # partner-oidc creates the account at the first sign-in (allow_signup)
             record "$p" env TEST_USER=pat TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/browser_login.py partner-oidc
-            record "$p" env TEST_USER=pat TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/browser_login.py partner-saml
-            # A partner user in no group gets in too; eMondrian decides what they see
+            # partner-saml links to existing accounts only: pat@saml has none
+            record "$p" env TEST_USER=pat TEST_PASSWORD_FILE="$pw" EXPECT_REFUSED=1 python3 -I auth/tests/browser_login.py partner-saml
+            # A partner user in no group gets in too, in default_groups
             record "$p" env TEST_USER=quinn TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/browser_login.py partner-oidc
             record "$p" env TEST_USER=pat TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/check_tokens.py partner-oidc
             record "$p" env TEST_USER=alice TEST_PASSWORD_FILE="$pw" python3 -I auth/tests/check_mcp_oauth.py ;;

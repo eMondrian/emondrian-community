@@ -169,12 +169,16 @@ def main():
     check("the tokens API refuses a token as the Basic password", st == 401, f"HTTP {st}")
     st, _, _ = plain("POST", b.BASE + api, {"name": "x"}, authorization="Bearer " + token)
     check("the tokens API refuses a token as Bearer", st == 401, f"HTTP {st}")
-    st, _, body = plain("GET", b.BASE + api, authorization=basic(b.USER, b.PASSWORD))
-    check("the tokens API takes Basic with the password", st == 200, f"HTTP {st}")
-    st, _, body = plain("POST", b.BASE + api, {"user": "someone-else-entirely"}, authorization=basic(b.USER, b.PASSWORD))
-    mine = session_call("GET", api)[1]
-    check("a token for another user is refused for a non-administrator, or 404 for an unknown user",
-          st == (404 if mine.get("admin") else 403), f"HTTP {st}")
+    if source:
+        # Signed in through an external provider: the account has no password of its own
+        print("     | Basic with the password: not for an account of an external provider (none in Keycloak)")
+    else:
+        st, _, body = plain("GET", b.BASE + api, authorization=basic(b.USER, b.PASSWORD))
+        check("the tokens API takes Basic with the password", st == 200, f"HTTP {st}")
+        st, _, body = plain("POST", b.BASE + api, {"user": "someone-else-entirely"}, authorization=basic(b.USER, b.PASSWORD))
+        mine = session_call("GET", api)[1]
+        check("a token for another user is refused for a non-administrator, or 404 for an unknown user",
+              st == (404 if mine.get("admin") else 403), f"HTTP {st}")
 
     status, data = session_call("GET", api)
     listed = next((t for t in data.get("tokens", []) if t["id"] == token_id), {})

@@ -305,6 +305,10 @@ function M.api()
   end
   -- Credentials end here; eMondrian gets the identity headers only, and the access token
   forward_access_token()
+  -- The Power BI gateway's EffectiveUserName: the report viewer instead of the gateway's account
+  if ngx.var.uri:find("^/xmla") then
+    require("emondrian.effective_user").access()
+  end
   ngx.req.clear_header("Authorization")
 end
 

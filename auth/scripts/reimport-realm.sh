@@ -7,9 +7,10 @@
 # client's redirect URIs in line with it.
 #
 # The realm is overwritten: clients and settings added through the admin console since are lost,
-# and everybody is logged out. Users of directories and identity providers are not stored, but
-# USERS KEPT IN KEYCLOAK (source type local) ARE DELETED; the users listed in identity.yml are
-# created again with their initial password. The identity sources are applied again.
+# and everybody is logged out. EVERY ACCOUNT IN KEYCLOAK IS DELETED: users kept in Keycloak
+# (source type local), the copies of directory users (copied again at their next login) and the
+# groups given in Keycloak. The users listed in identity.yml are created again with their initial
+# password. The identity sources are applied again.
 set -eu
 cd "$(dirname "$0")/../.."
 compose() {

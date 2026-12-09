@@ -149,6 +149,9 @@ sources:
         groups: [emondrian-admins]
         initial_password_file: initial-admin-password   # temporary: changed at the first login
 
+# A user in no group at all is forwarded in these groups (read schemas and the catalog registry)
+default_groups: [emondrian-viewers]
+
 # Authentication off: everybody who reaches the server gets in without logging in, as the user
 # below in the groups below. Switch with auth/scripts/authentication.sh on|off (no restart).
 open_access:
