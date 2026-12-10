@@ -14,6 +14,20 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.10
+
+Server `10.0.105` · modules `0.0.0.122` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Server `10.0.105` (was `10.0.104`, engine `9.3.0-emondrian.103`), modules `0.0.0.122` and the authentication gateway: run `git pull`, `docker compose pull` and `docker compose up -d --build` (the `--build` matters: the gateway is built from this repository). The web tools, the Dashboard and the entry page are unchanged.
+
+- **Hierarchy slicers in Power BI.** Desktop showed every hierarchy slicer (Year > Quarter > Month) as "connected to an old version of Analysis Services". It offers them only when the model declares the `SummarizeColumns` capability, which it now does; the reported server version is unchanged. A selection in such a slicer is now also applied to the values of a matrix that has one of its levels on an axis: before, the column showed the whole quarter and the total every year.
+- **Faster pages with a slicer.** One value chosen in a slicer was re-evaluated in every cell, scanning all members of its column each time (seconds of server time on a chart with thousands of points); it is now evaluated once per query.
+- **Less SQL for `NON EMPTY`.** A `NON EMPTY` axis is checked against the measures shown beside it, not also against the stored measures a calculated measure reads. Those were loaded for every period although no cell needed them, and could keep a row that is empty for the measures shown.
+- **Filters on the fact table's key.** A filter on the level a dimension is joined on (a month key, say) is written on the fact table's own column, the join kept, so databases such as ClickHouse use the fact table's primary key.
+- **`MEDIANX`** in DAX, used by Power BI's median reference line.
+- **Field names that differ only by `#`, `%` or case** (`# Orders` and `% Orders`) no longer stop Power BI from loading the model.
+- **No more 502 after an update.** The gateway looked up the entry container's address once, at its start. When `docker compose up -d` recreated the entry container (as after `git pull` to 2026.12.09) and left the gateway running, every page and `/xmla` answered 502 until `docker compose restart auth_gateway`. It now looks the address up again every 10 seconds, as it already did for Keycloak.
+
 ## 2026.12.09
 
 Server `10.0.104` · modules `0.0.0.121` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
