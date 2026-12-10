@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.10.2
+
+Server `10.0.105` · modules `0.0.0.124` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian`. Everything else is unchanged.
+
+- **2026.12.10.1 withdrawn.** Its fix for Power BI tables with a value filter on a measure gave the right rows but, on a table of about 1,700 companies × brokers, took about 19 minutes on the server where the previous release answered in seconds. This release compiles those queries as 2026.12.10 did; such a table is again empty until a faster fix is ready. If you updated to 2026.12.10.1, update to this one.
+
 ## 2026.12.10.1
 
 Server `10.0.105` · modules `0.0.0.123` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
