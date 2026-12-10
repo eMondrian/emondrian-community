@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.10.1
+
+Server `10.0.105` · modules `0.0.0.123` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian` (the server reads the modules at its start). The server image, the web tools, the Dashboard and the entry page are unchanged.
+
+- **Power BI tables with a value filter on a measure** returned no rows when the table had columns from two dimensions, for example companies and brokers with the visual filter "registrations is 0 or blank". The filter read the measure for each broker over all companies instead of for each company and broker. It is now read per row. A filter that only hides blank rows (the default) is unaffected.
+
 ## 2026.12.10
 
 Server `10.0.105` · modules `0.0.0.122` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
