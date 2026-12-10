@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.10.3
+
+Server `10.0.106` · modules `0.0.0.124` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Server `10.0.106` (was `10.0.105`, engine `9.3.0-emondrian.104`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard and the entry page are unchanged.
+
+- **Power BI total rows over large tables.** A table's total row is computed over the table's rows, the ones with a value (`NOT ISBLANK`). For an average or a distinct count the server listed those rows in the SQL one by one, so a total over a few thousand rows became a statement of half a megabyte that ClickHouse refused ("Max query size exceeded"), or that a database with a limit refused above 1,000 rows. Such a filter is now written as one subquery on the table, whatever the number of rows. It applies from 100 rows on; `-Dmondrian.rolap.tupleSubqueryMinTuples=0` turns it off.
+- **Total rows over a virtual cube with measures from several base cubes** could join a dimension to the wrong fact table, with no join between the two facts: a result multiplied out until the database ran out of memory. Each base cube now gets its own filter.
+
 ## 2026.12.10.2
 
 Server `10.0.105` · modules `0.0.0.124` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
