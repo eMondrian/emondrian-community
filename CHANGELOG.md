@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11
+
+Server `10.0.107` · modules `0.0.0.125` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Server `10.0.107` (was `10.0.106`, engine unchanged) and modules `0.0.0.125`: run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard and the entry page are unchanged.
+
+- **The server no longer hangs when it runs out of memory.** The image set no heap size, so Java took a quarter of the host's memory, and when it ran out the server stayed up but answered no query until it was restarted by hand. The server now uses 70% of the container's memory limit (or of the host's, without one), exits on its first out-of-memory error so that Docker restarts it, and leaves one heap dump (`java_pid<N>.hprof`, the size of the heap) in `logs/`; read it or delete it, since a second one is not written while it is there. An `-Xmx` in `JAVA_TOOL_OPTIONS` still overrides the percentage; on a shared host, give the `eMondrian` service a memory limit instead.
+- **Large MCP answers cost the traffic log little memory.** The MCP traffic log copied and parsed every answer whole to log a few fields, which with answers of several megabytes (`execute_query` with many rows) was where the memory ran out. It now keeps at most 1M characters of an answer and logs a larger one by its request id, method and size; in `full` mode its result is logged as too large.
+
 ## 2026.12.10.3
 
 Server `10.0.106` · modules `0.0.0.124` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
