@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.8
+
+Server `10.0.108` · modules `0.0.0.132` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.108` (was `10.0.107`, engine `9.3.0-emondrian.105`) and modules: run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Wrong results after a filter on another attribute with the same value.** Two Power BI filters on different attributes of one dimension that both select the same value (for example "contract ended in earlier years" = Yes and "contract ends this year" = Yes) were taken for the same filter by the server's caches. The second report then showed the first one's rows and totals, often none at all, and not only in the same session. Each filter is now told apart by its column.
+- **Faster Power BI tables with a "not blank" row filter on a virtual cube.** In 2026.12.11.5, when the measures' cubes do not join every filtered dimension, the combinations were still all checked one by one. Where those cubes join every column of the table, only the combinations with data are now read, in one statement.
+
 ## 2026.12.11.7
 
 Server `10.0.107` · modules `0.0.0.131` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
