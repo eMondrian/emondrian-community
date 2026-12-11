@@ -140,6 +140,7 @@ After startup, the following endpoints are available:
 | `http://localhost/schema-editor/` | Schema editor — create and edit cubes in the browser |
 | `http://localhost/catalog-editor/` | Catalog editor — data sources and catalogs the server publishes |
 | `http://localhost/dashboard/` | Dashboards an AI agent builds through MCP — see below |
+| `http://localhost/chat/` | eMondrian Chat, an AI assistant over the MCP server (opt-in) — see below |
 | `http://localhost/logs/` | Server logs |
 | `http://localhost/emondrian/mcp` | **MCP endpoint** for AI agents, streamable HTTP — see below |
 | `http://localhost/emondrian/mcp/sse` | The same MCP server over the older HTTP+SSE transport |
@@ -323,15 +324,36 @@ the link. `update_dashboard`, `list_dashboards`, `get_dashboard` and
 `delete_dashboard` do the rest; a changed dashboard keeps its earlier versions
 under **History**.
 
+A dashboard has a Style (colours, fonts, palette, the shape of buttons), set by
+the agent or in the dashboard menu, and can use a shared Theme from the
+**Themes** page; every save warns about colours that are hard to read.
+
 Dashboards are kept in the `dashboard_data` volume. They need a key including
 `DASHBOARD` (see [Licence keys](#licence-keys)), which the free evaluation key
 includes; without one the page and the MCP tools say where to get it. With
 authentication on, only logged-in users open them. Each visual's data is read by
 the viewer's browser through the gateway, so the viewer's roles in the schemas
-apply, and a save is checked as the person saving. The dashboards themselves are
-shared: every logged-in user sees every dashboard's definition (titles, queries
-and any member names written in them). To turn them off, set `ENABLE_SERVICE_DASHBOARD=false` in `.env` and run
+apply, and a save is checked as the person saving. A dashboard belongs to the
+person who created it, who shares it with users, groups or everyone signed in,
+to read or to change; administrators are `mondrian.security.dashboard.manage` in
+the security file. To turn them off, set `ENABLE_SERVICE_DASHBOARD=false` in `.env` and run
 `docker compose up -d`: the page goes off and the MCP dashboard tools say so.
+
+---
+
+## Chat
+
+eMondrian Chat at `http://localhost/chat/` is an AI assistant: people ask in
+plain words, and it describes the cubes, runs queries and builds or changes
+dashboards through the MCP server, as the signed-in person. On a dashboard,
+**Edit with AI** opens it beside the dashboard. The agent sees query results
+masked; the real numbers are shown in the browser, which runs the queries itself.
+Questions and masked results go to the Claude API, the only call out of the stack.
+
+It is off by default. To turn it on, set `ENABLE_SERVICE_CHAT=true` and
+`ANTHROPIC_API_KEY` in `.env`, then run `docker compose --profile chat up -d`.
+It needs a licence key including `CHAT`. `CHAT_MODEL` and `CHAT_DAILY_TOKENS`
+(per person and day) are optional. Conversations are kept in the `chat_data` volume.
 
 ---
 

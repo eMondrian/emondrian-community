@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.7
+
+Server `10.0.107` · modules `0.0.0.131` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Run the upgrade above. Chat stays off unless you turn it on.
+
+- **eMondrian Chat (new, opt-in).** An AI assistant at `/chat/`: people ask in plain words, and it describes cubes, runs queries and builds or changes dashboards through the MCP server, as the signed-in person. Query results reach the agent masked; the real numbers are shown in the browser. Turn it on with `ENABLE_SERVICE_CHAT=true` and `ANTHROPIC_API_KEY` in `.env` and `docker compose --profile chat up -d`; it needs a licence key including `CHAT`. With authentication on, the gateway streams its replies without buffering.
+- **Dashboard 0.3.1: Styles and Themes.** A dashboard has a Style (colours, fonts, palette, buttons and fields), set by the agent or in the dashboard menu, and can use a shared Theme from the new Themes page; a colour can be fixed to a member in a chart. Every save measures readability in the light and dark looks and warns about colours that are hard to read. With Chat on, **Edit with AI** opens it beside a dashboard and **Ask AI** on the list.
+- **Entry 1.6.0.** The main page links to Chat next to the Dashboard. The Copy buttons work over plain `http` too; before, they only selected the text.
+
 ## 2026.12.11.6
 
 Server `10.0.107` · modules `0.0.0.131` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
