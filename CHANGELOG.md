@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.5
+
+Server `10.0.107` · modules `0.0.0.130` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian`. Everything else is unchanged.
+
+- **MCP sessions free their memory when they end.** Each MCP session keeps its own copy of the schemas it opened. Until now those copies were freed only after an hour without activity, so an agent or script that opened a new MCP session for every call could fill the server's memory. They are now freed as soon as the client disconnects. To notice a client that went away without saying so, the server sends an MCP `ping` on each open SSE stream once a minute.
+- **Faster Power BI tables with a "not blank" row filter, when the schema says how.** A table such as employers × brokers that keeps only the rows where some measures are not blank used to read those measures for every combination. If each of them is a stored measure, or a calculated measure that declares `NON_EMPTY_BEHAVIOR` (the SSAS property naming the stored measures it is blank without, `<CalculatedMemberProperty name="NON_EMPTY_BEHAVIOR" value="[Measures].[Contracts]"/>`), the combinations are first narrowed to those with data. The declaration is a promise about your measure; a wrong one hides rows. Without it nothing changes.
+
 ## 2026.12.11.4
 
 Server `10.0.107` · modules `0.0.0.129` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
