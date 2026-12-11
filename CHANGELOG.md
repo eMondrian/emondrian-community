@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.6
+
+Server `10.0.107` · modules `0.0.0.131` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian`. Everything else is unchanged.
+
+- **2026.12.11.5's memory release now works for SSE clients too.** An MCP client connected through `/mcp/sse` that disconnected still kept its schema copies until the hourly cleanup; they are now freed within about a minute. Clients on the streamable `/mcp` endpoint were not affected.
+
 ## 2026.12.11.5
 
 Server `10.0.107` · modules `0.0.0.130` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
