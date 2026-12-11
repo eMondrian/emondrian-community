@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.2
+
+Server `10.0.107` · modules `0.0.0.127` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian`. Everything else is unchanged.
+
+- **Line charts with a legend could be empty in 2026.12.11.1.** When the legend values were limited to the first N (Desktop's line charts do this), the legend filter was still checked without the axis value, and a measure that is blank there emptied the chart. Each axis value now takes its legend values from the pairs that have data.
+- **"Top N" visual filters under a page filter on the same column.** A visual filter such as "top 14 months by a measure" on a page filtered to one month returned nothing: the top 14 were picked from all months and the page's month was not among them. The page filter now applies first, as in Power BI.
+- **Tables with a legend-style row filter and a "top N" visual filter were slow in 2026.12.11.1.** The measures were read for every row before the top N rows were applied; the top N now restrict the rows first.
+
 ## 2026.12.11.1
 
 Server `10.0.107` · modules `0.0.0.126` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
