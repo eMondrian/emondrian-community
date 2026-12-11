@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.9
+
+Server `10.0.109` · modules `0.0.0.132` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.109` (was `10.0.108`, engine `9.3.0-emondrian.106`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Error on a Power BI table total on a virtual cube.** When a page filter left one member in a total that combines two columns (for example one city), the query failed with a server error instead of returning the total. It now returns the same value as without the filter shortcut.
+
 ## 2026.12.11.8
 
 Server `10.0.108` · modules `0.0.0.132` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
