@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.11.1
+
+Server `10.0.107` · modules `0.0.0.126` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
+
+Modules only: run `git pull` and `docker compose restart eMondrian`. Everything else is unchanged.
+
+- **Power BI chart legends lost series.** For a chart with a legend, Power BI asks which legend values have data on each axis value. The server checked the legend values once without the axis value, and in Desktop's exact query it dropped the axis part as well, so a measure that means something else without that context (for example "no year selected: the current month") left legend entries and their series out. Each pair is now checked in its own context.
+
 ## 2026.12.11
 
 Server `10.0.107` · modules `0.0.0.125` · OLAP Client `1.2.3` · Dashboard `0.2.0` · entry `1.5.0`
