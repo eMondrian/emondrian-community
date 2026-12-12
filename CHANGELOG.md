@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.12.3
+
+Server `10.0.113` · modules `0.0.0.135` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.113` (was `10.0.112`, engine `9.3.0-emondrian.110`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Faster visuals on virtual cubes.** To find which rows of two or more columns have data (for example Year × Month), the server read the fact table of every cube in a virtual cube, whatever measures the visual showed. It now reads only the fact tables of the cubes whose measures the query uses.
+
 ## 2026.12.12.2
 
 Server `10.0.112` · modules `0.0.0.135` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
