@@ -14,13 +14,22 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.12.1
+
+Server `10.0.111` · modules `0.0.0.134` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.111` (was `10.0.110`, engine `9.3.0-emondrian.108`) and modules: run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **"Is blank" filters missed the rows without data.** A filter that keeps rows where a measure is blank, such as Power BI's "is blank" filter or `FILTER(VALUES('Time'[Year]), ISBLANK([Sales]))`, returned none of the rows without data, for example a year without sales. The same happened with `ISBLANK(...) || ...`, `IsEmpty(...)` and `NOT ([m] > x)` in MDX. Such filters now return those rows.
+- **`TRUE()` and `FALSE()` in `||`, `&&`, `OR`, `AND` and `NOT`.** `ISBLANK([Sales]) || FALSE()` failed with "No function matches signature"; it now works.
+
 ## 2026.12.12
 
 Server `10.0.110` · modules `0.0.0.133` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
 
 Server `10.0.110` (was `10.0.109`, engine `9.3.0-emondrian.107`) and modules: run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
 
-- **Faster row filters with OR and AND.** In a filter such as "has a value last year, or a status check passes", the second condition was evaluated on every row even when the first one had already decided it. Once the data is in the cache, the server now stops at the first condition that decides, as Power BI expects. A table whose rows are filtered this way can be several times faster.
+- **Faster row filters with OR and AND.** In a filter such as "has a value last year, or a status check passes", the second condition was evaluated on every row even when the first one had already decided it. Once the data is in the cache, the server now stops at the first condition that decides. A table whose rows are filtered this way can be several times faster.
 - **DAX `NOT` without parentheses.** `NOT ISBLANK([Sales])` is accepted, as in Power BI; before, only `NOT(ISBLANK([Sales]))` was. As in DAX, `NOT` applies to the whole comparison after it.
 
 ## 2026.12.11.9
