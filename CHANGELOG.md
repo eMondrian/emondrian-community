@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.12.2
+
+Server `10.0.112` · modules `0.0.0.135` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.112` (was `10.0.111`, engine `9.3.0-emondrian.109`) and modules: run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **A filter on no measure lost rows when the cube has aggregate tables.** `FILTER(VALUES('Time'[Year]), TRUE())` or a condition such as `1 = 1` returned only the years with data when aggregate tables were in use. It now returns every year.
+- **Faster `GENERATE` queries with a filter on the same dimension.** When a `GENERATE` over pairs of columns was filtered on an attribute of one of those columns' dimensions, the pairs were read member by member instead of in one SQL query. They are now read in one query.
+
 ## 2026.12.12.1
 
 Server `10.0.111` · modules `0.0.0.134` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
