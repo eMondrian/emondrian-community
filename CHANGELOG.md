@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.13.1
+
+Server `10.0.114` · modules `0.0.0.136` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Modules `0.0.0.136` (was `0.0.0.135`): run `git pull` and `docker compose up -d`. The server, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Power BI: clicking a data point with a two-column category no longer breaks the page.** When the clicked bar or point stood for two columns at once (a year and a month, an age range and a gender), Power BI's highlight query filtered on both columns together, and every other visual on the page showed "Error fetching data for this visual". That filter is now supported, and the other visuals highlight the clicked combination as they do for a one-column category.
+
 ## 2026.12.12.4
 
 Server `10.0.114` · modules `0.0.0.135` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
