@@ -14,11 +14,20 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.14.1
+
+Server `10.0.114` · modules `0.0.0.137` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Modules `0.0.0.137` (was `0.0.0.136`): run `git pull` and `docker compose restart eMondrian`. The server, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **AI agents can work with Dashboard Themes.** An agent connected to eMondrian's MCP can list, read, create, change and delete Themes (the shared looks of Dashboard 0.3), give other people rights on a Theme, and, as an administrator, choose the default Theme. A change of rights on a Theme and a change of the default Theme are written to the MCP log like a change of rights on a dashboard.
+- **Hard-to-read colours are reported.** When a dashboard or a Theme is saved with colours that are hard to read, the agent tells the person which colours and offers a fix. The dashboard or Theme is saved either way.
+
 ## 2026.12.13.1
 
 Server `10.0.114` · modules `0.0.0.136` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
 
-Modules `0.0.0.136` (was `0.0.0.135`): run `git pull` and `docker compose up -d`. The server, the web tools, the Dashboard, Chat and the entry page are unchanged.
+Modules `0.0.0.136` (was `0.0.0.135`): run `git pull` and `docker compose restart eMondrian`. The server, the web tools, the Dashboard, Chat and the entry page are unchanged.
 
 - **Power BI: clicking a data point with a two-column category no longer breaks the page.** When the clicked bar or point stood for two columns at once (a year and a month, an age range and a gender), Power BI's highlight query filtered on both columns together, and every other visual on the page showed "Error fetching data for this visual". That filter is now supported, and the other visuals highlight the clicked combination as they do for a one-column category.
 
