@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.15.2
+
+Server `10.0.114` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Dashboard `0.3.2` (was `0.3.1`): run `git pull`, `docker compose pull dashboard` and `docker compose up -d dashboard`. Everything else is unchanged.
+
+- **Dashboards choose items by their meaning.** The dashboard authoring guide sends an AI agent to `describe_cube` and has it choose measures and levels by the descriptions 2026.12.15.1 brought, asking the person where neither the descriptions nor the names settle it.
+- **A comparison with the previous period no longer breaks when several periods are selected.** Several selected members of a filter become one aggregate, and a Dataset that stepped from it to the period before (PrevMember, Lag) failed, so every widget on it said "The query failed". A filter can now allow one member only, saving warns when a Dataset fails with several members selected, and the authoring guide shows how to compare from the selection instead.
+- **"Filtered by" names the selection.** With several members selected, a pivot showed an internal name such as `__filter_year`; it now shows `Year: 2025, 2026`.
+
 ## 2026.12.15.1
 
 Server `10.0.114` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
