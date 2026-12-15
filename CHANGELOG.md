@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.15.1
+
+Server `10.0.114` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
+
+Modules `0.0.0.138` (was `0.0.0.137`): run `git pull` and `docker compose restart eMondrian`. The server, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Agents describe what they model.** The cube authoring guide asks an AI agent that writes a schema to give every cube, dimension, attribute, measure and calculated member a description of what it means: what it counts and in which unit, how it adds up, the other names people use for it, and when another item is the right one. Where the meaning is unclear, the agent asks instead of guessing.
+- **Agents find items by their meaning.** `describe_cube` now shows each item's description, so an agent building a query or a dashboard later can pick the measure or attribute that answers the question, not only one whose name looks right.
+
 ## 2026.12.14.1
 
 Server `10.0.114` · modules `0.0.0.137` · OLAP Client `1.2.3` · Dashboard `0.3.1` · Chat `0.1.0` · entry `1.6.0`
