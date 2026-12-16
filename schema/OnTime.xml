@@ -18,123 +18,21 @@
        community quick start ships one month of data, so on that stack every number here is an
        overestimate, which is the deliberate side to err on. -->
 
-
-  <View alias="dim_airline">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT Reporting_Airline
-      FROM ontime
-      GROUP BY Reporting_Airline
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_time">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT
-        Year * 100 + Month AS YearMonth,
-        Year,
-        Quarter,
-        Month,
-        concat('Q', toString(Quarter)) AS QuarterName,
-        CASE Month
-          WHEN 1  THEN 'January'    WHEN 2  THEN 'February'  WHEN 3  THEN 'March'
-          WHEN 4  THEN 'April'      WHEN 5  THEN 'May'       WHEN 6  THEN 'June'
-          WHEN 7  THEN 'July'       WHEN 8  THEN 'August'    WHEN 9  THEN 'September'
-          WHEN 10 THEN 'October'    WHEN 11 THEN 'November'  WHEN 12 THEN 'December'
-        END AS MonthName
-      FROM ontime
-      GROUP BY Year, Quarter, Month
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_day_of_week">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT
-        DayOfWeek AS DayOfWeekKey,
-        CASE DayOfWeek
-          WHEN 1 THEN 'Monday'    WHEN 2 THEN 'Tuesday'  WHEN 3 THEN 'Wednesday'
-          WHEN 4 THEN 'Thursday'  WHEN 5 THEN 'Friday'   WHEN 6 THEN 'Saturday'
-          WHEN 7 THEN 'Sunday'
-        END AS DayOfWeekName
-      FROM ontime
-      GROUP BY DayOfWeek
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_origin_airport">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT
-        toString(Origin)   AS AirportCode,
-        OriginCityName     AS CityName,
-        OriginStateName    AS StateName
-      FROM ontime
-      GROUP BY Origin, OriginCityName, OriginStateName
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_dest_airport">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT
-        toString(Dest)   AS AirportCode,
-        DestCityName     AS CityName,
-        DestStateName    AS StateName
-      FROM ontime
-      GROUP BY Dest, DestCityName, DestStateName
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_distance_group">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT
-        toUInt8(DistanceGroup) AS DistanceGroupKey,
-        CASE toUInt8(DistanceGroup)
-          WHEN 1  THEN 'Less than 250 mi'  WHEN 2  THEN '250-499 mi'
-          WHEN 3  THEN '500-749 mi'        WHEN 4  THEN '750-999 mi'
-          WHEN 5  THEN '1000-1249 mi'      WHEN 6  THEN '1250-1499 mi'
-          WHEN 7  THEN '1500-1749 mi'      WHEN 8  THEN '1750-1999 mi'
-          WHEN 9  THEN '2000-2249 mi'      WHEN 10 THEN '2250-2499 mi'
-          WHEN 11 THEN '2500 mi and more'
-        END AS DistanceGroupName
-      FROM ontime
-      GROUP BY toUInt8(DistanceGroup)
-    ]]></SQL>
-  </View>
-
-  <View alias="dim_tail">
-    <SQL dialect="clickhouse"><![CDATA[
-      SELECT Tail_Number
-      FROM ontime
-      WHERE match(Tail_Number, '^[A-Za-z0-9@\-/#?]*$')
-      GROUP BY Tail_Number
-    ]]></SQL>
-  </View>
+  <!-- OnTime as a star, a trial beside OnTime.xml (2026-12-16). Every dimension is a small table
+       built by ../star.sql from default.ontime, and ontime_fact carries every key and name, so
+       each attribute has an AttributeMapping (factNameColumn for the name columns, engine
+       9.3.0-emondrian.112): cell loads, member reads that test for data, and subselects read the
+       fact table alone, and a plain member read reads a dimension table of a few hundred rows
+       instead of grouping the whole ontime table. The mappings require that every non-null value
+       of a fact column is a key of its dimension table; star.sql builds both from the same rows,
+       and TailKey is NULL where ontime_dim_tail leaves a tail number out. -->
 
   <Cube name="OnTime (attributes)" cache="true" enabled="true">
 
-    <View alias="fact">
-      <SQL dialect="clickhouse"><![CDATA[
-        SELECT
-          Year * 100 + Month                       AS YearMonth,
-          Year,
-          Quarter,
-          Month,
-          DayOfWeek,
-          Reporting_Airline,
-          toString(Origin)                         AS OriginCode,
-          toString(Dest)                           AS DestCode,
-          toUInt8(DistanceGroup)                   AS DistanceGroupKey,
-          Tail_Number,
-          Flights,
-          DepDelayMinutes,
-          ArrDelayMinutes,
-          ArrDel15,
-          Cancelled,
-          Diverted
-        FROM ontime
-      ]]></SQL>
-    </View>
+    <Table name="ontime_fact"/>
 
     <Dimension name="Airline" foreignKey="Reporting_Airline"
-               table="dim_airline" primaryKey="Reporting_Airline">
+               table="ontime_dim_airline" primaryKey="Reporting_Airline">
 
       <!-- AttributeMapping must precede DimensionAttribute/Hierarchy: CubeDimension's
            children are parsed positionally. See context/native_query.md §10. -->
@@ -150,11 +48,11 @@
     </Dimension>
 
     <Dimension name="Time" type="TimeDimension" foreignKey="YearMonth"
-               table="dim_time" primaryKey="YearMonth">
+               table="ontime_dim_time" primaryKey="YearMonth">
 
       <AttributeMapping attribute="Year"    factColumn="Year"/>
-      <AttributeMapping attribute="Quarter" factColumn="Quarter"/>
-      <AttributeMapping attribute="Month"   factColumn="Month"/>
+      <AttributeMapping attribute="Quarter" factColumn="Quarter" factNameColumn="QuarterName"/>
+      <AttributeMapping attribute="Month"   factColumn="Month"   factNameColumn="MonthName"/>
 
       <DimensionAttribute name="Year" estimatedCount="30" levelType="TimeYears">
         <KeyColumn columnName="Year" dataType="Numeric"/>
@@ -178,9 +76,9 @@
     </Dimension>
 
     <Dimension name="Day of Week" foreignKey="DayOfWeek"
-               table="dim_day_of_week" primaryKey="DayOfWeekKey">
+               table="ontime_dim_day_of_week" primaryKey="DayOfWeekKey">
 
-      <AttributeMapping attribute="Day of Week" factColumn="DayOfWeek"/>
+      <AttributeMapping attribute="Day of Week" factColumn="DayOfWeek" factNameColumn="DayOfWeekName"/>
 
       <DimensionAttribute name="Day of Week" estimatedCount="7">
         <KeyColumn columnName="DayOfWeekKey" dataType="Numeric"/>
@@ -193,15 +91,14 @@
     </Dimension>
 
     <Dimension name="Origin Airport" foreignKey="OriginCode"
-               table="dim_origin_airport" primaryKey="AirportCode">
+               table="ontime_dim_origin_airport" primaryKey="AirportCode">
 
-      <!-- Deliberately NOT mapped, though the fact view carries OriginCode.
-           dim_origin_airport groups by (Origin, OriginCityName, OriginStateName), and 6 codes
-           (SJU, STT, STX, GUM, USA, SPN) carry two city/state spellings, so AirportCode is not
-           unique in the view and the fact->dim join fans out. Skipping that join via a
-           factColumn would silently change results (for 2022: 6,767,533 -> 6,729,125 Flights).
-           Fix the view's key first; only then is a mapping safe.
-           Origin City / Origin State are absent from the fact view entirely. -->
+      <!-- ontime_dim_origin_airport has one row per code (star.sql picks the most frequent
+           city/state spelling for the few codes that have two), and ontime_fact carries the same
+           city and state, so all three attributes are answered from the fact alone. -->
+      <AttributeMapping attribute="Origin State"   factColumn="OriginStateName"/>
+      <AttributeMapping attribute="Origin City"    factColumn="OriginCityName"/>
+      <AttributeMapping attribute="Origin Airport" factColumn="OriginCode"/>
 
       <DimensionAttribute name="Origin State" estimatedCount="54">
         <KeyColumn columnName="StateName" dataType="String"/>
@@ -223,11 +120,11 @@
     </Dimension>
 
     <Dimension name="Destination Airport" foreignKey="DestCode"
-               table="dim_dest_airport" primaryKey="AirportCode">
+               table="ontime_dim_dest_airport" primaryKey="AirportCode">
 
-      <!-- Deliberately NOT mapped, for the same reason as Origin Airport above: the same 6
-           codes carry two city/state spellings, so AirportCode is not unique in
-           dim_dest_airport. Dest City / Dest State are absent from the fact view. -->
+      <AttributeMapping attribute="Dest State"   factColumn="DestStateName"/>
+      <AttributeMapping attribute="Dest City"    factColumn="DestCityName"/>
+      <AttributeMapping attribute="Dest Airport" factColumn="DestCode"/>
 
       <DimensionAttribute name="Dest State" estimatedCount="54">
         <KeyColumn columnName="StateName" dataType="String"/>
@@ -249,9 +146,9 @@
     </Dimension>
 
     <Dimension name="Distance Group" foreignKey="DistanceGroupKey"
-               table="dim_distance_group" primaryKey="DistanceGroupKey">
+               table="ontime_dim_distance_group" primaryKey="DistanceGroupKey">
 
-      <AttributeMapping attribute="Distance Group" factColumn="DistanceGroupKey"/>
+      <AttributeMapping attribute="Distance Group" factColumn="DistanceGroupKey" factNameColumn="DistanceGroupName"/>
 
       <DimensionAttribute name="Distance Group" estimatedCount="11">
         <KeyColumn columnName="DistanceGroupKey" dataType="Numeric"/>
@@ -263,13 +160,13 @@
       </Hierarchy>
     </Dimension>
 
-    <Dimension name="Tail Number" foreignKey="Tail_Number"
-               table="dim_tail" primaryKey="Tail_Number">
+    <Dimension name="Tail Number" foreignKey="TailKey"
+               table="ontime_dim_tail" primaryKey="Tail_Number">
 
-      <!-- Deliberately NOT mapped, though the fact view carries Tail_Number. dim_tail is a
-           *filtered* projection (WHERE match(...)), excluding 2,275 tail numbers / 2,881,129
-           Flights that the fact table still holds. A factColumn skips the join and so stops
-           applying that filter, which would silently change results. -->
+      <!-- TailKey is Tail_Number where it is safe as a member name and NULL otherwise, the same
+           filter ontime_dim_tail applies, so mapping it changes no result. The Distinct Tail
+           Numbers measure still counts the raw Tail_Number. -->
+      <AttributeMapping attribute="Tail Number" factColumn="TailKey"/>
 
       <DimensionAttribute name="Tail Number" estimatedCount="17180">
         <KeyColumn columnName="Tail_Number" dataType="String"/>

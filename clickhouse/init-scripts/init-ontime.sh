@@ -186,6 +186,22 @@ ENGINE = MergeTree
 ORDER BY FileName;
 "
 
+# OnTime as a star (schema/OnTime.xml reads these tables): the dimension tables and ontime_fact,
+# rebuilt from ontime after a load, and built once on an install that does not have them yet.
+star_missing() {
+  [[ "$(query "EXISTS TABLE ontime_fact" | tr -d '[:space:]')" != "1" ]]
+}
+
+build_star() {
+  echo "Building the OnTime star tables (dimensions and ontime_fact)..."
+  "${CLICKHOUSE_CLIENT[@]}" --queries-file /ontime-star.sql
+  local year
+  for year in $(query "SELECT DISTINCT Year FROM ontime ORDER BY Year FORMAT TSV"); do
+    "${CLICKHOUSE_CLIENT[@]}" --param_year="$year" --queries-file /ontime-star-fact.sql
+  done
+  echo "    ontime_fact rows: $(printf "%'d" "$(query "SELECT count() FROM ontime_fact" | tr -d '[:space:]')")"
+}
+
 shopt -s nullglob
 CSV_FILES=("$DATA_DIR"/*.csv)
 shopt -u nullglob
@@ -196,6 +212,10 @@ if (( ${#CSV_FILES[@]} == 0 )); then
   echo "The OnTime tables are created empty; the OnTime catalog has no data until you run"
   echo "  ./clickhouse/scripts/setup-ontime.sh --sample   (Windows: setup-ontime.ps1 -Sample)"
   echo "  docker compose up ontime-init"
+
+  if star_missing; then
+    build_star
+  fi
 
   exit 0
 fi
@@ -271,6 +291,10 @@ for file in "${CSV_FILES[@]}"; do
   IMPORTED=$((IMPORTED + 1))
 
 done
+
+if (( IMPORTED > 0 )) || star_missing; then
+  build_star
+fi
 
 TOTAL_END=$(date +%s)
 TOTAL_DURATION=$((TOTAL_END - START_TIME))

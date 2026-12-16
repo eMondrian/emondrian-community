@@ -65,6 +65,8 @@ services:
     volumes:
       - ./clickhouse/datasets/ontime:/data/ontime:ro
       - ./clickhouse/init-scripts/init-ontime.sh:/init-ontime.sh:ro
+      - ./clickhouse/init-scripts/ontime-star.sql:/ontime-star.sql:ro
+      - ./clickhouse/init-scripts/ontime-star-fact.sql:/ontime-star-fact.sql:ro
     network_mode: "service:clickhouse"
     depends_on:
       clickhouse:

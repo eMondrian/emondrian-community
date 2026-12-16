@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.2
+
+Server `10.0.116` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+The OnTime sample changes: run `git pull` and `docker compose up -d`. The next `ontime-init` run builds the new tables from the data already loaded. The server, the modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **The OnTime catalog is about three times faster on the full data.** Its dimensions were views that grouped the whole flights table on every read. They are now small tables, and a new table, `ontime_fact`, holds a copy of every key and name the members are made of. `ontime-init` builds them after each load (`clickhouse/init-scripts/ontime-star.sql`, filled one year at a time so a server with little memory can build them), and `schema/OnTime.xml` reads them with an `<AttributeMapping>` per attribute. On demo.emondrian.com's full data (182 million flights) its logged queries took 44 s instead of 138 s.
+- **Six airports are no longer counted twice.** SJU, GUM, SPN, STT, STX and Concord (`USA`) appear in the data under two city or state spellings. The old views kept both, so their flights were counted under each, including under a state with no name. Each airport now has one spelling, its most frequent, and the totals by state, city and airport match the flights.
+
 ## 2026.12.16.1
 
 Server `10.0.116` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
