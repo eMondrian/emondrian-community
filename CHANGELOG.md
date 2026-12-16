@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.4
+
+Server `10.0.117` · modules `0.0.0.140` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.117` (was `10.0.116`, engine `9.3.0-emondrian.114`) and modules `0.0.0.140` (was `0.0.0.139`): run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **An attribute with empty values can be mapped too.** An attribute whose dimension has rows without a value (a `#null` member, such as a contract that has no end date) could not get an `<AttributeMapping>`: mapped, its `#null` member also collected the fact rows that had no dimension row at all. With `nullMember="true"` the empty value is the `#null` member, and the server keeps those other rows out, so the numbers stay those of the join.
+- **Member properties come from the fact table as well.** A level's properties that are mapped attributes are now read from the fact table, where one such property used to bring the join to the dimension back. In the trial that asked for this, these were the last joins left, about 15% of the database time.
+- **The cube authoring guide** explains both, and tells AI agents to lead a fact table's sort order with a low-cardinality column every report filters on.
+
 ## 2026.12.16.3
 
 Server `10.0.116` · modules `0.0.0.139` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
