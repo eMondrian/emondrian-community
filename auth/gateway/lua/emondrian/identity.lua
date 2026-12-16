@@ -86,6 +86,7 @@ end
 
 -- Picks the user name and groups out of verified claims (claims.username / claims.groups in
 -- identity.yml, plus external_groups). Returns them, or nil when the claims carry no user name.
+-- A user in no group gets default_groups (identity.yml).
 function M.from_claims(claims)
   local user = claims and claims[config.username_claim]
   if type(user) ~= "string" or user == "" then
@@ -101,6 +102,9 @@ function M.from_claims(claims)
         groups[#groups + 1] = group
       end
     end
+  end
+  if #groups == 0 then
+    groups = group_names(config.default_groups)
   end
   return one_line(user), groups
 end

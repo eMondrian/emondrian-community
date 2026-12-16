@@ -69,6 +69,18 @@ sources:
 # auth/security/security.properties, data roles per group or user in the schemas
 # (<RoleMember name="/Sales-EMEA"/>).
 
+# A user in no group at all (no Keycloak or directory group) is forwarded in these groups until
+# they have one. Leave out for no groups.
+#default_groups: [emondrian-viewers]
+
+# Power BI Service with each report viewer's own rights (auth/README.md, "Power BI Service"): the
+# Power BI gateway's account sends XML/A EffectiveUserName, accepted from these accounts at these
+# addresses only; the viewer is looked up in Keycloak (user name, then e-mail).
+#power_bi_gateway:
+#  accounts: [svc-powerbi]       # user names or /group paths
+#  addresses: [10.0.5.20]        # the gateway machine(s): addresses or networks; required
+#  create_viewers: true          # an unknown viewer gets an account with no groups
+
 # Authentication off: everybody who reaches the server gets in without logging in (browser,
 # Excel, Power BI, MCP), as this one user in these groups. The sources above stay configured.
 # Switch with auth/scripts/authentication.sh on|off (Windows: authentication.ps1), no restart.

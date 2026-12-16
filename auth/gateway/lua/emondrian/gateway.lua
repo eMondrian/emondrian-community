@@ -220,6 +220,8 @@ local function api_with_link(token)
   if not claims or not identity.set(claims, "link") then
     return link_refused(token, reason or "no user")
   end
+  -- The Power BI gateway with its token in the server address: EffectiveUserName as below
+  require("emondrian.effective_user").access()
   ngx.req.clear_header("Authorization")
 end
 
@@ -305,6 +307,10 @@ function M.api()
   end
   -- Credentials end here; eMondrian gets the identity headers only, and the access token
   forward_access_token()
+  -- The Power BI gateway's EffectiveUserName: the report viewer instead of the gateway's account
+  if ngx.var.uri:find("^/xmla") then
+    require("emondrian.effective_user").access()
+  end
   ngx.req.clear_header("Authorization")
 end
 

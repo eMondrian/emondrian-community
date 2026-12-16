@@ -24,14 +24,16 @@ local function request(url, options)
   return httpc:request_uri(url, options)
 end
 
--- The service account's access token, cached until 30 s before it expires.
-local function service_token()
+-- A service account's access token (config.owner_check, or config.viewer_create with its own
+-- key), cached until 30 s before it expires.
+local function service_token(check, key)
+  check = check or config.owner_check
+  key = key or TOKEN_KEY
   local cache = ngx.shared.basic_auth
-  local token = cache:get(TOKEN_KEY)
+  local token = cache:get(key)
   if token then
     return token
   end
-  local check = config.owner_check
   local res, err = request(check.token_endpoint, {
     method  = "POST",
     headers = { ["Content-Type"] = "application/x-www-form-urlencoded" },
@@ -45,7 +47,7 @@ local function service_token()
   end
   local ttl = (tonumber(body.expires_in) or 60) - 30
   if ttl > 0 then
-    cache:set(TOKEN_KEY, body.access_token, ttl)
+    cache:set(key, body.access_token, ttl)
   end
   return body.access_token
 end
@@ -61,36 +63,43 @@ local function get(url, token)
   return cjson.decode(res.body)
 end
 
--- Returns the user's current groups (Keycloak group paths, then the provider's external_groups);
--- or nil and "gone" (no such user, or disabled); or nil and "unavailable" (Keycloak could not be
--- asked), which the caller refuses too.
-function M.current(user)
+-- One user of the realm whose user name (or, with by = "email", e-mail address) is `name`,
+-- compared without case; or nil and "missing" (none), "gone" (several, or disabled) or
+-- "unavailable". Callers other than find() treat every reason but "unavailable" alike.
+local function lookup(token, name, by)
   local check = config.owner_check
-  local token = service_token()
-  if not token then
-    return nil, "unavailable"
-  end
-  local users, err = get(check.users .. "?" .. ngx.encode_args({ username = user, exact = "true",
-                                                                   briefRepresentation = "false" }), token)
+  local query = { [by] = name }
+  query.exact = "true"
+  query.briefRepresentation = "false"
+  local users, err = get(check.users .. "?" .. ngx.encode_args(query), token)
   if type(users) ~= "table" then
     raw_log(ngx.ERR, "owner check: user lookup failed (" .. tostring(err or "?") .. ")")
     return nil, "unavailable"
   end
   local found
   for _, u in ipairs(users) do
-    if type(u.username) == "string" and u.username:lower() == user:lower() then
+    local value = by == "email" and u.email or u.username
+    if type(value) == "string" and value:lower() == name:lower() then
+      if found then
+        return nil, "gone"  -- two accounts with this e-mail: nobody can tell which one is meant
+      end
       found = u
     end
   end
   if not found then
-    return nil, "gone"
+    return nil, "missing"
   end
   if found.enabled == false then
     return nil, "gone"
   end
-  local groups
-  groups, err = get(check.users .. "/" .. found.id .. "/groups?" .. ngx.encode_args({ briefRepresentation = "true",
-                                                                                      max = "1000" }), token)
+  return found
+end
+
+-- The groups of a found user: Keycloak group paths, then the providers' groups.
+local function groups_of(token, found)
+  local check = config.owner_check
+  local groups, err = get(check.users .. "/" .. found.id .. "/groups?" .. ngx.encode_args({ briefRepresentation = "true",
+                                                                                            max = "1000" }), token)
   if type(groups) ~= "table" then
     raw_log(ngx.ERR, "owner check: group lookup failed (" .. tostring(err or "?") .. ")")
     return nil, "unavailable"
@@ -109,6 +118,74 @@ function M.current(user)
     paths[#paths + 1] = group
   end
   return paths
+end
+
+-- Returns the user's current groups (Keycloak group paths, then the providers' groups);
+-- or nil and "gone" (no such user, or disabled); or nil and "unavailable" (Keycloak could not be
+-- asked), which the caller refuses too.
+function M.current(user)
+  local token = service_token()
+  if not token then
+    return nil, "unavailable"
+  end
+  local found, reason = lookup(token, user, "username")
+  if not found then
+    return nil, reason
+  end
+  return groups_of(token, found)
+end
+
+-- The account an EffectiveUserName names (effective_user.lua): by user name, else by e-mail
+-- address. Power BI sends the viewer's user principal name, ivan@corp.com: name the account so,
+-- or give it that e-mail. Returns the account's user name and groups; or nil and "missing",
+-- "gone" or "unavailable", as above.
+function M.find(name)
+  local token = service_token()
+  if not token then
+    return nil, "unavailable"
+  end
+  local found, reason = lookup(token, name, "username")
+  if not found and reason == "missing" and name:find("@", 1, true) then
+    -- An account whose user name is not the user principal name Power BI sends, by its e-mail
+    found, reason = lookup(token, name, "email")
+  end
+  if not found then
+    return nil, reason
+  end
+  local groups
+  groups, reason = groups_of(token, found)
+  if not groups then
+    return nil, reason
+  end
+  return found.username, groups
+end
+
+-- Creates the account of a report viewer that EffectiveUserName names and Keycloak does not know
+-- (power_bi_gateway.create_viewers): user name and e-mail = the name, no groups (so the viewer
+-- gets default_groups until an administrator gives others), no password, marked created_by
+-- power_bi_gateway. With its own service account (config.viewer_create: manage-users). Returns
+-- true, or nil and "unavailable"; an account that appeared meanwhile counts as created.
+function M.create(name)
+  local create = config.viewer_create
+  if not create then
+    return nil, "unavailable"
+  end
+  local token = service_token(create, "viewer-create:service-token")
+  if not token then
+    return nil, "unavailable"
+  end
+  local res, err = request(create.users, {
+    method  = "POST",
+    headers = { Authorization = "Bearer " .. token, ["Content-Type"] = "application/json" },
+    body    = cjson.encode({ username = name:lower(), email = name:lower(), emailVerified = false,
+                             enabled = true, attributes = { created_by = { "power_bi_gateway" } } }),
+  })
+  if res and (res.status == 201 or res.status == 409) then
+    return true
+  end
+  raw_log(ngx.ERR, "viewer account " .. identity.one_line(name) .. " not created ("
+          .. tostring(err or (res and ("HTTP " .. res.status .. " " .. (res.body or ""):sub(1, 200))) or "?") .. ")")
+  return nil, "unavailable"
 end
 
 return M

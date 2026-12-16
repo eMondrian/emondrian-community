@@ -20,8 +20,10 @@
 #   database.read / database.manage    read or change the catalog registry and data sources
 #   logs.read                          server logs (/logs, MCP read_logs)
 #   license.manage                     install the licence key
-#   impersonate.allow                  run a request as another user (XML/A EffectiveUserName,
-#                                      the Power BI gateway); nobody holds it unless listed
+#   impersonate.allow                  run a request as another user (XML/A EffectiveUserName);
+#                                      nobody holds it unless listed. Behind the authentication
+#                                      gateway it plays no part: the gateway resolves or refuses
+#                                      EffectiveUserName itself, and the server never receives it
 #   dashboard.manage                   administer every dashboard: see, change and delete it and
 #                                      give rights on it; nobody holds it unless listed. Without
 #                                      it a dashboard belongs to its creator and to whoever the

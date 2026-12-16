@@ -106,6 +106,18 @@ function M.load()
   else
     M.owner_check = nil
   end
+  -- power_bi_gateway.create_viewers: the service account that creates a report viewer's account
+  local viewer_create = gateway.viewer_create
+  if M.owner_check and type(viewer_create) == "table" and viewer_create.client_id and viewer_create.client_secret then
+    M.viewer_create = {
+      client_id      = viewer_create.client_id,
+      client_secret  = viewer_create.client_secret,
+      token_endpoint = M.owner_check.token_endpoint,
+      users          = M.owner_check.users,
+    }
+  else
+    M.viewer_create = nil
+  end
   M.provider = provider(gateway)
   -- mode trusted-proxy: how to recognise the SSO proxy and read the user from it
   M.trusted_proxy = type(gateway.trusted_proxy) == "table" and gateway.trusted_proxy or nil
@@ -160,6 +172,13 @@ function M.load()
   local open = gateway.open_access
   M.open_access = type(open) == "table" and type(open.user) == "string" and type(open.groups) == "table"
                   and open or nil
+  -- default_groups in identity.yml: the groups of a user who is in no group at all
+  M.default_groups = type(gateway.default_groups) == "table" and gateway.default_groups or {}
+  -- power_bi_gateway.accounts in identity.yml: who may send EffectiveUserName (effective_user.lua),
+  -- and power_bi_gateway.addresses, the machines it may come from ({bytes, prefix} per network)
+  local pbi = type(gateway.power_bi_gateway) == "table" and gateway.power_bi_gateway or {}
+  M.power_bi_gateway = type(pbi.accounts) == "table" and pbi.accounts or {}
+  M.power_bi_gateway_networks = type(pbi.networks) == "table" and pbi.networks or {}
   M.idp_aliases    = {}
   for _, alias in ipairs(type(gateway.idp_aliases) == "table" and gateway.idp_aliases or {}) do
     M.idp_aliases[alias] = true

@@ -443,6 +443,61 @@ Check it all end to end with `auth/tests/check_tokens.py`.
 no longer works: issue a token and change the Power BI source and the dashboard links to it.
 `xmla_links` in `identity.yml` is ignored with a warning, and so is `personal_tokens.max_per_user`.
 
+### Power BI Service: each report viewer's own rights
+
+A report in Power BI Service with a live connection runs through the Power BI gateway (on-premises
+data gateway) on a Windows machine of yours. Microsoft Entra ID signs the viewer in at Power BI;
+the gateway then connects to eMondrian with **its own account** and names the viewer in the XML/A
+property `EffectiveUserName` (their user principal name, `ivan@corp.com`). eMondrian needs no
+connection to Entra ID: the authentication gateway looks the viewer up in Keycloak and forwards
+the viewer's user name and groups, so the server rights and the schemas' roles are the viewer's.
+
+```yaml
+# auth/identity.yml
+power_bi_gateway:
+  accounts: [svc-powerbi]     # the Power BI gateway's account(s): user names or /group paths
+  addresses: [10.0.5.20]      # its machine(s): addresses or networks (10.0.5.0/28); required
+  create_viewers: true        # a viewer Keycloak does not know gets an account (default: refused)
+default_groups: [emondrian-viewers]   # the rights of a viewer in no group
+```
+
+then `./auth/scripts/apply-config.sh`.
+
+1. **The gateway's account.** Create the user `svc-powerbi` in Keycloak with a password and put it
+   in a group of its own that holds no rights (`/power-bi-gateway`).
+2. **Its address.** The address eMondrian sees for the gateway machine: make any request from it
+   to `PUBLIC_URL/xmla` and read the first field of the line in `docker compose logs auth_gateway`.
+   Behind a reverse proxy, list the proxy in `GATEWAY_REAL_IP_FROM` first. Keep the address fixed.
+3. **The data source in Power BI Service** (*Manage connections and gateways → New →
+   On-premises*, type *Analysis Services*): server `PUBLIC_URL/xmla`, database the catalog,
+   authentication *Windows* with user name `svc-powerbi` and its password. The gateway sends them
+   as HTTP Basic, so use an `https://` `PUBLIC_URL` (see [HTTPS](#https)).
+4. **Reports** connect live to the same server address, character for character; after
+   publishing, bind their dataset to that data source.
+5. **Viewers.** Create each viewer in Keycloak with their user principal name as user name or
+   e-mail, and give them groups. With `create_viewers: true`, a viewer nobody created (or whose
+   name was mistyped) gets an account at their first query: no password, no groups (so
+   `default_groups`), attribute `created_by = power_bi_gateway`; the gateway log says
+   `account created ... give it its groups`. Give the groups (Keycloak console or the MCP tool
+   `set_user_groups`); a change applies within 30 seconds.
+
+What the gateway enforces:
+
+- `EffectiveUserName` is accepted only from the accounts in `accounts` and only from `addresses`;
+  from anybody else, or from elsewhere, the request is refused (403), so the account's password is
+  of no use for acting as anybody from another machine.
+- The viewer is looked up by user name, then by e-mail. Unknown (without `create_viewers`),
+  disabled, or two accounts with that e-mail: 403. Keycloak unreachable: 503.
+- The property is removed from the request: the server never impersonates by itself, and
+  `mondrian.security.impersonate.allow` plays no part. An XML/A session begun for a viewer stays
+  the viewer's for its later requests, from that account and address only.
+- The audit log shows both: `user="ivan@corp.com" method="effective" via="svc-powerbi"`.
+- A request of the gateway's account without `EffectiveUserName` (Power BI's *Test connection*)
+  runs as that account: keep it in a group with no rights, and give every schema a restrictive
+  `defaultRole`, or a viewer with no data role sees all data.
+- Accounts are created with the service account `emondrian-gateway-viewers` (Keycloak's
+  `manage-users`), which exists only while `create_viewers` is on.
+
 ## HTTPS
 
 HTTPS is on once `auth/secrets/tls/` holds:

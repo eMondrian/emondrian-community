@@ -14,6 +14,7 @@ PUBLIC_URL, IDENTITY_FILE (default /config/identity.yml), SECRETS_DIR (default /
 GATEWAY_CONFIG (default /generated/gateway.json).
 """
 import glob
+import ipaddress
 import json
 import os
 import re
@@ -585,6 +586,10 @@ def ensure_user_profile(kc):
         if attribute["name"] in ("email", "firstName", "lastName") and attribute.get("required"):
             attribute.pop("required")
             changed = True
+    if not any(a["name"] == CREATED_BY_ATTRIBUTE for a in profile["attributes"]):
+        profile["attributes"].append({"name": CREATED_BY_ATTRIBUTE, "displayName": "Created by",
+                                      "permissions": {"view": ["admin"], "edit": ["admin"]}})
+        changed = True
     if not any(a["name"] == EXTERNAL_GROUPS for a in profile["attributes"]):
         profile["attributes"].append({
             "name": EXTERNAL_GROUPS, "displayName": "External groups", "multivalued": True,
@@ -704,6 +709,18 @@ ADMINS_GROUP = "emondrian-admins"
 REALM_ADMIN_ROLE = "realm-admin"
 
 
+def warn_missing_default_groups(kc, identity):
+    defaults = default_groups_settings(identity)
+    if not defaults:
+        return
+    paths = set(group_paths(kc))
+    for group in defaults:
+        path = "/" + group.strip("/")
+        if path not in paths:
+            log(f"WARNING: default_groups: {path} is no group in Keycloak; it is forwarded all the same")
+    log(f"default_groups: a user in no group is forwarded in {', '.join('/' + g.strip('/') for g in defaults)}")
+
+
 def ensure_admins_realm_admin(kc):
     """Members of /emondrian-admins are administrators of this realm in Keycloak: the group holds
     the realm-management client role realm-admin, which the MCP tools for users, groups, the
@@ -744,6 +761,12 @@ def ensure_admins_realm_admin(kc):
 
 
 OWNER_CHECK_CLIENT = "emondrian-gateway-lookup"
+# Service account of the auth gateway that creates the account of a report viewer Keycloak does
+# not know (power_bi_gateway.create_viewers): realm-management's manage-users. Exists only while
+# that setting is on.
+VIEWER_CREATE_CLIENT = "emondrian-gateway-viewers"
+# User attribute marking an account the gateway created (value: power_bi_gateway)
+CREATED_BY_ATTRIBUTE = "created_by"
 
 
 def ensure_owner_check_client(kc):
@@ -773,6 +796,43 @@ def ensure_owner_check_client(kc):
         kc.call("POST", path, [kc.call("GET", f"/clients/{management}/roles/view-users")])
     secret = kc.call("GET", f"/clients/{client_uuid}/client-secret")["value"]
     return {"client_id": OWNER_CHECK_CLIENT, "client_secret": secret}
+
+
+def ensure_viewer_create_client(kc, enabled):
+    """Service account with which the gateway creates the account of a report viewer Keycloak does
+    not know (power_bi_gateway.create_viewers): realm-management's manage-users and view-users.
+    Removed while the setting is off, so that the gateway holds no right to create users then.
+    Returns its credentials for gateway.json, or None."""
+    existing = kc.call("GET", "/clients", query={"clientId": VIEWER_CREATE_CLIENT})
+    if not enabled:
+        if existing:
+            kc.call("DELETE", f"/clients/{existing[0]['id']}")
+            log(f"client {VIEWER_CREATE_CLIENT} removed (power_bi_gateway.create_viewers is off)")
+        return None
+    if not existing:
+        kc.call("POST", "/clients", {
+            "clientId": VIEWER_CREATE_CLIENT, "name": "eMondrian gateway: Power BI viewers",
+            "description": "Service account of the auth gateway: creates the account of a Power BI report "
+                           "viewer Keycloak does not know (power_bi_gateway.create_viewers)",
+            "enabled": True, "publicClient": False, "protocol": "openid-connect",
+            "standardFlowEnabled": False, "directAccessGrantsEnabled": False,
+            "implicitFlowEnabled": False, "serviceAccountsEnabled": True})
+        existing = kc.call("GET", "/clients", query={"clientId": VIEWER_CREATE_CLIENT})
+        log(f"client {VIEWER_CREATE_CLIENT} created: the gateway creates unknown Power BI viewers' accounts with it")
+    client_uuid = existing[0]["id"]
+    account = kc.call("GET", f"/clients/{client_uuid}/service-account-user")
+    management = kc.call("GET", "/clients", query={"clientId": "realm-management"})[0]["id"]
+    path = f"/users/{account['id']}/role-mappings/clients/{management}"
+    wanted = {"manage-users", "view-users"}
+    roles = kc.call("GET", path)
+    extra = [r for r in roles if r["name"] not in wanted]
+    if extra:
+        kc.call("DELETE", path, extra)
+    missing = wanted - {r["name"] for r in roles}
+    if missing:
+        kc.call("POST", path, [kc.call("GET", f"/clients/{management}/roles/{name}") for name in sorted(missing)])
+    secret = kc.call("GET", f"/clients/{client_uuid}/client-secret")["value"]
+    return {"client_id": VIEWER_CREATE_CLIENT, "client_secret": secret}
 
 
 def ensure_offline_access_scope(kc):
@@ -1059,6 +1119,62 @@ def cors_settings(identity):
         if origin.lower() not in cleaned:
             cleaned.append(origin.lower())
     return {"allowed_origins": cleaned}
+
+
+def default_groups_settings(identity):
+    """default_groups in identity.yml: the groups of a user who is in no group at all (no
+    Keycloak or directory group, none sent by a provider), e.g. somebody whose account a trusted
+    provider has just created and sent no role for. Forwarded by the gateway in their place; the
+    user's own groups replace them as soon as there is one. None by default."""
+    groups = identity.get("default_groups")
+    if groups is None:
+        return []
+    if not isinstance(groups, list) or not all(isinstance(g, str) and g.strip("/") and "," not in g for g in groups):
+        raise ConfigError("identity.yml: default_groups must list groups, e.g. [emondrian-viewers]")
+    return groups
+
+
+def power_bi_gateway_settings(identity):
+    """power_bi_gateway in identity.yml: the accounts of the Power BI gateway (on-premises data
+    gateway), the only ones that may send XML/A's EffectiveUserName, and the addresses of its
+    machines, the only ones it may come from; the gateway then forwards the report viewer it
+    names, looked up in Keycloak (mode broker). The addresses are required: the account's password
+    or token alone would let whoever has it act as anybody. None by default: EffectiveUserName is
+    refused.
+
+    Returns {accounts: [...], addresses: [...as written], networks: [{bytes, prefix}]} for the
+    gateway, which compares the caller's address byte by byte (effective_user.lua)."""
+    section = identity.get("power_bi_gateway")
+    if section is None:
+        return {"accounts": [], "addresses": [], "networks": [], "create_viewers": False}
+    if not isinstance(section, dict) or set(section) - {"accounts", "addresses", "create_viewers"}:
+        raise ConfigError("identity.yml: power_bi_gateway takes accounts: [user names or /group paths], "
+                          "addresses: [addresses or networks of the Power BI gateway's machines] and "
+                          "create_viewers: true|false")
+    create_viewers = section.get("create_viewers", False)
+    if not isinstance(create_viewers, bool):
+        raise ConfigError("identity.yml: power_bi_gateway.create_viewers must be true or false")
+    accounts = section.get("accounts") or []
+    if not isinstance(accounts, list) or not all(isinstance(a, str) and a and "," not in a for a in accounts):
+        raise ConfigError("identity.yml: power_bi_gateway.accounts must list user names or /group paths")
+    addresses = section.get("addresses") or []
+    if not isinstance(addresses, list):
+        raise ConfigError("identity.yml: power_bi_gateway.addresses must list addresses or networks")
+    networks = []
+    for entry in addresses:
+        try:
+            net = ipaddress.ip_network(str(entry).strip(), strict=False)
+        except ValueError:
+            raise ConfigError(f"identity.yml: power_bi_gateway.addresses: '{entry}' is not an address or "
+                              "network (10.0.5.20, 10.0.5.0/28, fd00::5)") from None
+        networks.append({"bytes": list(net.network_address.packed), "prefix": net.prefixlen})
+    if accounts and not networks:
+        raise ConfigError("identity.yml: power_bi_gateway.addresses is required: the addresses of the Power BI "
+                          "gateway's machines, the only ones EffectiveUserName is accepted from")
+    if accounts and identity["mode"] != "broker":
+        raise ConfigError("identity.yml: power_bi_gateway needs mode: broker (the viewers are looked up in Keycloak)")
+    return {"accounts": accounts, "addresses": [str(a) for a in addresses], "networks": networks,
+            "create_viewers": bool(accounts) and create_viewers}
 
 
 def open_access_settings(identity):
@@ -1410,13 +1526,19 @@ def gateway_config(identity):
         "idp_aliases": [] if direct else [s["name"] for s in sources_of(identity, "oidc", "saml")],
         # Authentication switched off: every request is this user in these groups
         "open_access": open_access_settings(identity),
+        # A user in no group at all is forwarded in these
+        "default_groups": default_groups_settings(identity),
+        # Who may send EffectiveUserName (the Power BI gateway's accounts) and from where
+        "power_bi_gateway": power_bi_gateway_settings(identity),
     }
 
 
-def write_gateway_config(identity, oidc=None, proxy=None, owner_check=None):
+def write_gateway_config(identity, oidc=None, proxy=None, owner_check=None, viewer_create=None):
     config = gateway_config(identity)
     if owner_check:
         config["owner_check"] = owner_check
+    if viewer_create:
+        config["viewer_create"] = viewer_create
     if oidc:
         config["oidc"] = oidc
     if proxy:
@@ -1439,6 +1561,15 @@ def write_gateway_config(identity, oidc=None, proxy=None, owner_check=None):
         log("WARNING: identity.yml: the roles section (roles.mapping) is not used any more and is "
             "ignored: groups go to eMondrian by full path; server rights are in "
             "auth/security/security.properties, data roles in the schemas. Remove the section.")
+    pbi = config["power_bi_gateway"]
+    if pbi["accounts"] and any(n["prefix"] == 0 for n in pbi["networks"]):
+        log("WARNING: power_bi_gateway.addresses holds a network of every address: EffectiveUserName is "
+            "accepted from anywhere")
+    if pbi["accounts"]:
+        log(f"power_bi_gateway: EffectiveUserName accepted from {', '.join(pbi['accounts'])} only, at "
+            f"{', '.join(pbi['addresses'])}; the viewers are looked up in Keycloak"
+            + ("; a viewer Keycloak does not know gets an account with no groups (create_viewers)"
+               if pbi["create_viewers"] else "; an unknown viewer is refused"))
     log(f"gateway config written: mode {config['mode']}, groups forwarded by full path")
     return config
 
@@ -1490,9 +1621,11 @@ def apply():
     apply_mcp(kc, mcp_settings(identity))
     apply_kerberos(kc, identity)
     warn_plain_group_names(kc)
+    warn_missing_default_groups(kc, identity)
     apply_kerberos_login(kc, identity)
     owner_check = ensure_owner_check_client(kc)
-    write_gateway_config(identity, owner_check=owner_check)
+    viewer_create = ensure_viewer_create_client(kc, power_bi_gateway_settings(identity)["create_viewers"])
+    write_gateway_config(identity, owner_check=owner_check, viewer_create=viewer_create)
     log("identity.yml applied")
 
 
