@@ -22,6 +22,7 @@ local cjson    = require("cjson.safe")
 local config   = require("emondrian.config")
 local identity = require("emondrian.identity")
 local owner    = require("emondrian.owner")
+local log_write = require("emondrian.log").write
 
 local M = {}
 
@@ -167,7 +168,7 @@ local function resolve(name)
     if not created then
       return nil, why
     end
-    ngx.log(ngx.WARN, "EffectiveUserName ", identity.one_line(name), ": account created with no groups ",
+    log_write(ngx.WARN, "EffectiveUserName ", identity.one_line(name), ": account created with no groups ",
             "(power_bi_gateway.create_viewers); give it its groups in Keycloak")
     user, groups = owner.find(name)
   end
@@ -205,7 +206,7 @@ function M.access()
     name = nil
   end
   if name and not allowed(caller, caller_groups) then
-    ngx.log(ngx.WARN, "EffectiveUserName from ", caller, " refused: not an account of power_bi_gateway")
+    log_write(ngx.WARN, "EffectiveUserName from ", caller, " refused: not an account of power_bi_gateway")
     return refuse(ngx.HTTP_FORBIDDEN, "EffectiveUserName is accepted from the Power BI gateway's account only "
                   .. "(power_bi_gateway in the authentication settings).")
   end
@@ -218,7 +219,7 @@ function M.access()
   end
   -- Also for a session begun for a viewer: its ID and the account's token are no use elsewhere
   if not from_gateway_machine() then
-    ngx.log(ngx.WARN, "EffectiveUserName from ", caller, " at ", ngx.var.remote_addr,
+    log_write(ngx.WARN, "EffectiveUserName from ", caller, " at ", ngx.var.remote_addr,
             " refused: not an address of power_bi_gateway")
     return refuse(ngx.HTTP_FORBIDDEN, "EffectiveUserName is accepted from the Power BI gateway's machines only "
                   .. "(power_bi_gateway in the authentication settings).")
@@ -228,7 +229,7 @@ function M.access()
     if groups == "unavailable" then
       return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
     end
-    ngx.log(ngx.NOTICE, "EffectiveUserName ", identity.one_line(name), " from ", caller,
+    log_write(ngx.NOTICE, "EffectiveUserName ", identity.one_line(name), " from ", caller,
             " refused: no such account in Keycloak, or disabled")
     return refuse(ngx.HTTP_FORBIDDEN, "EffectiveUserName names no enabled eMondrian account.")
   end

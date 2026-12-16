@@ -14,6 +14,7 @@ local rstr     = require("resty.string")
 local config   = require("emondrian.config")
 local oidc     = require("emondrian.oidc")
 local identity = require("emondrian.identity")
+local log_write = require("emondrian.log").write
 
 local M = {}
 
@@ -60,7 +61,7 @@ function M.authenticate(user, password)
   if not token_endpoint then
     local discovery, err = oidc.discovery()
     if err or type(discovery) ~= "table" then
-      ngx.log(ngx.ERR, "discovery of the OpenID provider failed: ", err)
+      log_write(ngx.ERR, "discovery of the OpenID provider failed: ", err)
       return nil, "unavailable"
     end
     token_endpoint = discovery.token_endpoint
@@ -86,16 +87,16 @@ function M.authenticate(user, password)
     ssl_verify = true,
   })
   if not res then
-    ngx.log(ngx.ERR, "token endpoint unreachable: ", err)
+    log_write(ngx.ERR, "token endpoint unreachable: ", err)
     return nil, "unavailable"
   end
   if res.status == 400 or res.status == 401 then
-    ngx.log(ngx.NOTICE, "Basic login refused for user ", identity.one_line(user))
+    log_write(ngx.NOTICE, "Basic login refused for user ", identity.one_line(user))
     cache:set(key, "", config.policy.basic_failure_cache)
     return nil
   end
   if res.status ~= 200 then
-    ngx.log(ngx.ERR, "token endpoint answered HTTP ", res.status)
+    log_write(ngx.ERR, "token endpoint answered HTTP ", res.status)
     return nil, "unavailable"
   end
 
@@ -103,7 +104,7 @@ function M.authenticate(user, password)
   local claims
   claims, err = oidc.verify_access_token(body and body.access_token)
   if not claims then
-    ngx.log(ngx.ERR, "token issued by the provider rejected: ", err)
+    log_write(ngx.ERR, "token issued by the provider rejected: ", err)
     return nil, "unavailable"
   end
   local ttl = math.min(config.policy.basic_cache, (claims.exp or 0) - ngx.time() - 30)

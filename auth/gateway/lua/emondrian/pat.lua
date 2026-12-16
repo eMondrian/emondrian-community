@@ -28,6 +28,7 @@ local oidc     = require("emondrian.oidc")
 
 -- Messages without the request line: on /xmla and dashboard pages it holds the token (log.lua)
 local raw_log  = require("emondrian.log").out_of_request
+local log_write = require("emondrian.log").write
 
 local M = {}
 
@@ -308,7 +309,7 @@ function M.api()
     -- issue_via_agents: off, a token is issued only to the gateway's own sign-ins (the page,
     -- Basic), never to an MCP client's or another program's OAuth token
     if how == "bearer" and not config.issue_via_agents and not own_client(claims) then
-      ngx.log(ngx.NOTICE, "token not issued to ", identity.one_line(user), ": Bearer token of client ",
+      log_write(ngx.NOTICE, "token not issued to ", identity.one_line(user), ": Bearer token of client ",
               identity.one_line(tostring(claims.azp or claims.appid)))
       return fail(403, "FORBIDDEN", "issuing tokens via AI agents is disabled (personal_tokens.issue_via_agents"
         .. " in identity.yml): an OAuth token of this client cannot issue tokens. Open "
@@ -331,7 +332,7 @@ function M.api()
       if reason == "unavailable" then
         return fail(503, "UNAVAILABLE", "Keycloak cannot be reached to check the account; try again shortly.")
       elseif not owner_groups then
-        ngx.log(ngx.NOTICE, "personal token not issued for ", identity.one_line(target or user),
+        log_write(ngx.NOTICE, "personal token not issued for ", identity.one_line(target or user),
                 ": no such account in Keycloak, or disabled")
         if target then
           return fail(404, "NOT_FOUND", "No user " .. target .. " in Keycloak, or the user is disabled.")

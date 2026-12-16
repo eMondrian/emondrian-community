@@ -8,6 +8,7 @@
 
 local openidc = require("resty.openidc")
 local config  = require("emondrian.config")
+local log_write = require("emondrian.log").write
 
 local M = {}
 local settings
@@ -114,7 +115,7 @@ function M.identity()
     return nil, "untrusted"
   end
   if settings.secret and header(settings.secret_header) ~= settings.secret then
-    ngx.log(ngx.WARN, "trusted proxy: request from ", source, " without the shared secret")
+    log_write(ngx.WARN, "trusted proxy: request from ", source, " without the shared secret")
     return nil, "secret"
   end
 
@@ -125,16 +126,16 @@ function M.identity()
     end
     local claims, err = openidc.jwt_verify(token, jwt_opts)
     if err or not claims then
-      ngx.log(ngx.WARN, "trusted proxy: assertion refused: ", err)
+      log_write(ngx.WARN, "trusted proxy: assertion refused: ", err)
       return nil, "invalid"
     end
     if settings.issuer and claims.iss ~= settings.issuer then
-      ngx.log(ngx.WARN, "trusted proxy: assertion from issuer ", tostring(claims.iss))
+      log_write(ngx.WARN, "trusted proxy: assertion from issuer ", tostring(claims.iss))
       return nil, "invalid"
     end
     if not audience_ok(claims.aud) then
       local aud = type(claims.aud) == "table" and table.concat(claims.aud, " ") or tostring(claims.aud)
-      ngx.log(ngx.WARN, "trusted proxy: assertion for audience ", aud)
+      log_write(ngx.WARN, "trusted proxy: assertion for audience ", aud)
       return nil, "invalid"
     end
     local user = claims[settings.username_claim]
@@ -147,7 +148,7 @@ function M.identity()
 
   local user = header(settings.user_header)
   if user == false then
-    ngx.log(ngx.WARN, "trusted proxy: ", settings.user_header, " sent more than once")
+    log_write(ngx.WARN, "trusted proxy: ", settings.user_header, " sent more than once")
     return nil, "invalid"
   end
   if not user or user == "" then

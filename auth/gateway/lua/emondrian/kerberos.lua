@@ -10,6 +10,7 @@ local cjson    = require("cjson.safe")
 local sha256   = require("resty.sha256")
 local rstr     = require("resty.string")
 local config   = require("emondrian.config")
+local log_write = require("emondrian.log").write
 
 local M = {}
 
@@ -40,7 +41,7 @@ function M.verify(header)
     body    = cjson.encode({ token = token }),
   })
   if not res then
-    ngx.log(ngx.ERR, "auth-kerberos unreachable: ", err)
+    log_write(ngx.ERR, "auth-kerberos unreachable: ", err)
     return nil, "unavailable"
   end
   local body = cjson.decode(res.body) or {}
@@ -48,7 +49,7 @@ function M.verify(header)
     return nil, "unavailable"
   end
   if res.status ~= 200 or type(body.user) ~= "string" then
-    ngx.log(ngx.NOTICE, "Kerberos login refused: ", tostring(body.error))
+    log_write(ngx.NOTICE, "Kerberos login refused: ", tostring(body.error))
     return nil
   end
   if type(body.output_token) == "string" then

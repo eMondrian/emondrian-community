@@ -18,6 +18,7 @@ local kerberos = require("emondrian.kerberos")
 local proxy    = require("emondrian.trusted_proxy")
 local link     = require("emondrian.link")
 local cors     = require("emondrian.cors")
+local log_write = require("emondrian.log").write
 
 local M = {}
 
@@ -165,7 +166,7 @@ local header_methods = {
     end
     local claims, err = oidc.verify_access_token(token)
     if not claims then
-      ngx.log(ngx.NOTICE, "Bearer token rejected: ", err)
+      log_write(ngx.NOTICE, "Bearer token rejected: ", err)
     else
       ngx.ctx.access_token = token
     end
@@ -320,7 +321,7 @@ local function web_through_proxy()
   end
   local claims, reason = proxy.identity()
   if not claims then
-    ngx.log(ngx.NOTICE, "trusted proxy: browser request from ", ngx.var.remote_addr, " refused: ", reason)
+    log_write(ngx.NOTICE, "trusted proxy: browser request from ", ngx.var.remote_addr, " refused: ", reason)
     return forbidden(reason == "untrusted"
       and "eMondrian is reached through the organisation's sign-in proxy only."
       or "The sign-in proxy did not say who you are.")
@@ -408,7 +409,7 @@ function M.web()
     if err:find("no session state", 1, true) then
       return ngx.redirect("/")
     end
-    ngx.log(ngx.ERR, "login failed: ", err)
+    log_write(ngx.ERR, "login failed: ", err)
     ngx.status = ngx.HTTP_INTERNAL_SERVER_ERROR
     ngx.say("Login failed, see the auth gateway log")
     return ngx.exit(ngx.HTTP_INTERNAL_SERVER_ERROR)
