@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.3
+
+Server `10.0.116` · modules `0.0.0.139` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Modules `0.0.0.139` (was `0.0.0.138`): run `git pull` and `docker compose restart`, which loads the new modules. Everything else is unchanged.
+
+- **AI agents map fact columns the way that pays off.** The cube authoring guide's section on `<AttributeMapping>` now says what a mapping covers since server `10.0.115`/`10.0.116` (member reads and filters, not only cell values) and `factNameColumn`. It also says which attributes must stay unmapped (those with a real `#null` member). And it tells agents to map a key attribute to the fact table's own foreign key rather than a copy: a copy loses the table's sort order, and a client's trial read 3.7 times as many rows that way. It adds the recipe behind 2026.12.16.2's faster OnTime, with its numbers.
+
 ## 2026.12.16.2
 
 Server `10.0.116` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
