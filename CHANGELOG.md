@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.6
+
+Server `10.0.118` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+The authentication gateway only: run `git pull` and `docker compose up -d --build --remove-orphans` (or `./setup.sh`), which rebuilds the gateway and its configuration step. The server, the modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Power BI Service with each report viewer's own rights.** A live report in Power BI Service runs through the Power BI gateway, which connects with its own account and names the viewer (signed in by Microsoft Entra ID) in the XML/A property `EffectiveUserName`. With `power_bi_gateway` in `auth/identity.yml` (the gateway's accounts and its machines' addresses), the authentication gateway looks the viewer up in Keycloak by user name or e-mail and runs the query with the viewer's user name and groups, so server rights and row-level security are the viewer's. eMondrian needs no connection to Entra ID. `EffectiveUserName` from any other account or address is refused, and so is an unknown or disabled viewer; `create_viewers: true` creates the account of a viewer Keycloak does not know yet, with no groups. `default_groups` gives the groups of a user in no group at all. Off unless configured. Set-up with a user name and password (HTTP Basic): `auth/README.md`, "Power BI Service: each report viewer's own rights".
+
 ## 2026.12.16.5
 
 Server `10.0.118` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
