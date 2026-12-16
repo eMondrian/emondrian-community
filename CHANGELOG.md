@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17
+
+Server `10.0.119` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.119` (was `10.0.118`, engine `9.3.0-emondrian.116`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Faster Power BI table visuals with many calculated columns.** Two costs that grew with the query rather than with the data: every cell lookup under nested subselects rebuilt the subselects' conditions as text for its cache key, and `EXISTING` compared each member with every hierarchy of the cube. Both are now done once. Answers are unchanged.
+
 ## 2026.12.16.6
 
 Server `10.0.118` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
