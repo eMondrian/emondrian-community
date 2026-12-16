@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17.2
+
+Server `10.0.120` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+The authentication gateway only: run `git pull` and `docker compose up -d --build --remove-orphans` (or `./setup.sh`), which rebuilds the gateway. The server, the modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **No personal token in the gateway's error log.** nginx adds the request line to every error-log line written during a request, so with a personal token in the server address (`/xmla?emondrian_token=…`), the gateway's own messages and nginx's "request body is buffered to a temporary file" warning wrote the token in plain text. The gateway now writes its messages without the request line, and keeps request bodies up to 1 MB in memory, which also ends the temporary-file warning for nearly every Power BI request. The access log already masked the token. If you ship the gateway's logs anywhere, consider tokens seen in them exposed and issue new ones.
+
 ## 2026.12.17.1
 
 Server `10.0.120` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
