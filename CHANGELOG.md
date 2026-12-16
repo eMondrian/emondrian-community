@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.5
+
+Server `10.0.118` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.118` (was `10.0.117`, engine `9.3.0-emondrian.115`) and modules `0.0.0.141` (was `0.0.0.140`): run `git pull`, `docker compose pull` and `docker compose up -d`. The web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Filters on an attribute with empty values no longer join.** With `nullMember="true"` (2026.12.16.4), a filter on such an attribute — a slicer on its `#null` member, or a Power BI table cross-filter mixing empty and filled values — still joined the dimension table. It now reads the fact table's copy as well, and the server keeps out the rows without a dimension row once for the whole statement, as the join did. The cube authoring guide says so.
+
 ## 2026.12.16.4
 
 Server `10.0.117` · modules `0.0.0.140` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
