@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16.1
+
+Server `10.0.116` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.116` (was `10.0.115`, engine `9.3.0-emondrian.113`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Mappings on a shared dimension now apply.** An `<AttributeMapping>` placed on a `<DimensionUsage>` was ignored for the attributes of a shared dimension, so every query on them still joined the dimension table. They now read the fact table's column, as mappings on a cube's own `<Dimension>` already did, and `factNameColumn` works there too.
+- **The schema check knows `factNameColumn`** and no longer warns about it as an unknown attribute.
+
 ## 2026.12.16
 
 Server `10.0.115` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
