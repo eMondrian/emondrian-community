@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17.1
+
+Server `10.0.120` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.120` (was `10.0.119`, engine `9.3.0-emondrian.117`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Faster queries with many nested calculated measures.** Before reading a crossjoin from the database, the server checks which members the query's calculated measures refer to. It walked every measure's formula again, nested measures once for each time they were named, for every crossjoin of every cell; it now does that once per formula.
+- **`<Level>.Members` built once per query** when it cannot depend on the cell (outside NON EMPTY), instead of once per row: a calculated measure such as `Tail(EXISTING [Date].[Month].Members, 1)` read for each row of a table rebuilt the whole member list each time. Answers are unchanged.
+
 ## 2026.12.17
 
 Server `10.0.119` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
