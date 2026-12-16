@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.16
+
+Server `10.0.115` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.115` (was `10.0.114`, engine `9.3.0-emondrian.112`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **A fact table that carries its dimensions' columns is read without joins.** An `<AttributeMapping>` already let cell values come from a column of the fact table instead of a join to the dimension table. Now the members do too: a query that lists the members with data (`NON EMPTY`, `TopCount`, `Order`, `Filter`, `Descendants`), and a filter sent as a subselect (Power BI's slicers, Dashboard filters with several members), read the fact table alone when every attribute it touches is mapped. The new `factNameColumn` maps an attribute's name column the same way. Plain member lists still read the dimension table, which can now be a small table instead of a view over the whole fact table.
+- **What a mapping now promises.** Every value in a mapped fact column must be a key of the dimension table; an empty (NULL) value means the row has no member, as a join would drop it. Schemas without `<AttributeMapping>` are unaffected.
+
 ## 2026.12.15.2
 
 Server `10.0.114` · modules `0.0.0.138` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
