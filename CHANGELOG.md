@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17.4
+
+Server `10.0.122` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.122` (was `10.0.121`, engine `9.3.0-emondrian.119`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **No slow second run for filtered queries in a new session.** Power BI sends a report's filters as subselects. Cells read from the database under a subselect were cached in a form the next query's lookups did not recognise, so the second time a session ran a filtered visual it found nothing in the cache and evaluated the whole query once more (without new SQL); only the third run was fast. Power BI opens new sessions on every refresh and when a report is opened, so this cost showed up often. The second run is now as fast as later ones. Answers are unchanged.
+
 ## 2026.12.17.3
 
 Server `10.0.121` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
