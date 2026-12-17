@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17.5
+
+Server `10.0.123` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.123` (was `10.0.122`, engine `9.3.0-emondrian.120`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Faster `NonEmptyCrossJoin` inside calculated measures.** When a calculated measure in the query refers to a hierarchy the crossjoin iterates (for example through `Ancestor(<hierarchy>.CurrentMember, ...)`, as Power BI's time filters write it), the server evaluates the crossjoin itself instead of in SQL and tests each tuple with that hierarchy at its All member. Every tuple that differs only on such hierarchies was tested separately in the same context, reading the same cells, for every cell of the query. The test is now done once per distinct combination of the remaining members. The tuples kept and the answers are unchanged.
+
 ## 2026.12.17.4
 
 Server `10.0.122` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
