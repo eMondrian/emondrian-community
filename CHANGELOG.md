@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.17.3
+
+Server `10.0.121` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.121` (was `10.0.120`, engine `9.3.0-emondrian.118`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **`StrToMember` resolves a name once per query.** A calculated measure that builds a member name and converts it with `StrToMember` looked the name up again for every cell. The lookup is now kept for the rest of the query; a name that matches no member still fails each time, as before.
+- **Faster native reads with calculated measures on a virtual cube.** Choosing which base cubes a native read joins walked every calculated measure's formula again for every crossjoin; the server now does that once per formula. A measure of the same name with a different formula in a later query is walked again.
+- **Less overhead in the cancellation check.** The check that runs during a query read the JVM's memory use each time; it now does so at most every 100 ms, and not at all when no memory limit is set.
+
 ## 2026.12.17.2
 
 Server `10.0.120` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
