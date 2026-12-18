@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.18.2
+
+Server `10.0.125` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.125` (was `10.0.124`, engine `9.3.0-emondrian.122`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Fixed: a dashboard visual could fail with "Failed to load all aggregations after 10 passes; there's probably a cycle".** A dashboard sends its visuals' queries at once in one session. When one query's totals could be computed from data that another query was still reading, the first query waited for nothing, retried ten times in a few milliseconds, and gave up. Retry always worked. Such totals are now read from the database instead. The answers are unchanged.
+
 ## 2026.12.18.1
 
 Server `10.0.124` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
