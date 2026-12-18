@@ -114,7 +114,7 @@ services:
   # Dashboards an AI agent builds through MCP, at /dashboard/. Needs a licence key with the
   # DASHBOARD module in ./modules; without one it answers with where to get a key.
   dashboard:
-    image: emondrian/dashboard:0.3.2
+    image: emondrian/dashboard:0.3.3
     container_name: emondrian_dashboard
     restart: unless-stopped
     environment:

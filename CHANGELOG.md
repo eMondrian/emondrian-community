@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.18.3
+
+Server `10.0.125` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.3` · Chat `0.1.0` · entry `1.6.0`
+
+Dashboard `0.3.3` (was `0.3.2`): run `git pull`, `docker compose pull dashboard` and `docker compose up -d dashboard`. Everything else is unchanged.
+
+- **Undo and redo while viewing a dashboard.** Two buttons in the dashboard's header, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, step back and forth through what you did: filters, drilling into a member, going back up the drill path, expanding and collapsing, sorting and swapping axes. Undoing a move up the drill path also brings back the members you had expanded. The history lasts while the dashboard is open.
+
 ## 2026.12.18.2
 
 Server `10.0.125` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
