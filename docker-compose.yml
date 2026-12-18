@@ -149,7 +149,7 @@ services:
       - app_network
 
   emondrian_entry:
-    image: emondrian/entry:1.6.0
+    image: emondrian/entry:1.6.1
     container_name: emondrian_entry
     restart: unless-stopped
     ports:

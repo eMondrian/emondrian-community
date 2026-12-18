@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.18.4
+
+Server `10.0.125` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.3` · Chat `0.1.0` · entry `1.6.1`
+
+Entry page `1.6.1` (was `1.6.0`): run `git pull`, `docker compose pull emondrian_entry` and `docker compose up -d emondrian_entry`. Everything else is unchanged.
+
+- **Calmer Dashboard and Chat cards on the main page.** They still come first and are larger than the other tools, but without the orange frame and tint.
+- **The cards say what a click opens.** The Dashboard card opens the dashboards built on this server and says how to get a new one: describe it in Chat, when Chat is on, or to your own AI agent.
+
 ## 2026.12.18.3
 
 Server `10.0.125` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.3` · Chat `0.1.0` · entry `1.6.0`
