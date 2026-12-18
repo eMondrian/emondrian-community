@@ -14,6 +14,29 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.18
+
+Server `10.0.123` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+OnTime sample setup only: the server, the modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **Faster OnTime sample.** `clickhouse/init-scripts/ontime-star.sql` now gives `ontime_fact` two aggregate projections, `p_month_airline` (year, quarter, month, airline) and `p_month_airline_origin` (the same plus the origin airport), with the sums of the six measure columns. ClickHouse uses them by itself for the cube's queries by those levels, reading a few thousand pre-summed rows instead of the whole fact table; the answers are the same. On the full 182 million rows a typical query went from about half a second to under 20 ms. They are created with the table, so they apply when the star tables are next built. An existing installation can add them without a rebuild:
+
+  ```sql
+  ALTER TABLE default.ontime_fact ADD PROJECTION p_month_airline (
+    SELECT Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline,
+           sum(Flights) AS Flights, sum(Cancelled) AS Cancelled, sum(Diverted) AS Diverted, sum(ArrDel15) AS ArrDel15,
+           sum(ArrDelayMinutes) AS ArrDelayMinutes, sum(DepDelayMinutes) AS DepDelayMinutes, count() AS n
+    GROUP BY Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline);
+  ALTER TABLE default.ontime_fact ADD PROJECTION p_month_airline_origin (
+    SELECT Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline, OriginStateName, OriginCityName, OriginCode,
+           sum(Flights) AS Flights, sum(Cancelled) AS Cancelled, sum(Diverted) AS Diverted, sum(ArrDel15) AS ArrDel15,
+           sum(ArrDelayMinutes) AS ArrDelayMinutes, sum(DepDelayMinutes) AS DepDelayMinutes, count() AS n
+    GROUP BY Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline, OriginStateName, OriginCityName, OriginCode);
+  ALTER TABLE default.ontime_fact MATERIALIZE PROJECTION p_month_airline SETTINGS mutations_sync = 1;
+  ALTER TABLE default.ontime_fact MATERIALIZE PROJECTION p_month_airline_origin SETTINGS mutations_sync = 1;
+  ```
+
 ## 2026.12.17.5
 
 Server `10.0.123` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`

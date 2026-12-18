@@ -143,3 +143,18 @@ LEFT JOIN default.ontime_dim_time           AS t  ON t.YearMonth = toUInt32(o.Ye
 LEFT JOIN default.ontime_dim_day_of_week    AS w  ON w.DayOfWeekKey = o.DayOfWeek
 LEFT JOIN default.ontime_dim_distance_group AS g  ON g.DistanceGroupKey = toUInt8(o.DistanceGroup)
 LIMIT 0;
+
+-- Aggregate projections: the cube's queries by month and airline (and origin airport) read a few
+-- thousand pre-summed rows instead of the whole fact table; ClickHouse picks them by itself and the
+-- answers are the same (2026-12-18: full-volume MDX p50 533 -> 18 ms). A rebuild that drops the
+-- table drops them, so they are created here with it. Added to the empty table, they are filled by every INSERT.
+ALTER TABLE default.ontime_fact ADD PROJECTION IF NOT EXISTS p_month_airline (
+  SELECT Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline,
+         sum(Flights) AS Flights, sum(Cancelled) AS Cancelled, sum(Diverted) AS Diverted, sum(ArrDel15) AS ArrDel15,
+         sum(ArrDelayMinutes) AS ArrDelayMinutes, sum(DepDelayMinutes) AS DepDelayMinutes, count() AS n
+  GROUP BY Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline);
+ALTER TABLE default.ontime_fact ADD PROJECTION IF NOT EXISTS p_month_airline_origin (
+  SELECT Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline, OriginStateName, OriginCityName, OriginCode,
+         sum(Flights) AS Flights, sum(Cancelled) AS Cancelled, sum(Diverted) AS Diverted, sum(ArrDel15) AS ArrDel15,
+         sum(ArrDelayMinutes) AS ArrDelayMinutes, sum(DepDelayMinutes) AS DepDelayMinutes, count() AS n
+  GROUP BY Year, Quarter, QuarterName, Month, MonthName, Reporting_Airline, OriginStateName, OriginCityName, OriginCode);
