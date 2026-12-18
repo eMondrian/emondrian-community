@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.18.1
+
+Server `10.0.124` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
+
+Server `10.0.124` (was `10.0.123`, engine `9.3.0-emondrian.121`): run `git pull`, `docker compose pull` and `docker compose up -d`. The modules, the web tools, the Dashboard, Chat and the entry page are unchanged.
+
+- **New client sessions start faster.** Each XML/A session gets its own copy of a catalog's schema, so its results stay consistent for the whole session; that stays as it is. But the server built those copies one at a time, for every catalog and every client: Power BI opens eight sessions at once, and the last one waited for all the others. Schemas are now built side by side; sessions that share a schema still build it once.
+- **No stray catalog per Power BI session.** Power BI opens every session with an empty statement that names no catalog, and the server answered it by building the first catalog in `datasources.xml`, whichever catalog the report used. An empty statement naming no catalog now needs no catalog. A statement that names one, or a real query that names none, behaves as before.
+
 ## 2026.12.18
 
 Server `10.0.123` · modules `0.0.0.141` · OLAP Client `1.2.3` · Dashboard `0.3.2` · Chat `0.1.0` · entry `1.6.0`
