@@ -215,8 +215,10 @@ services:
     container_name: emondrian_auth_gateway
     ports:
       # Plain HTTP, or only a redirect to HTTPS once auth/secrets/tls/ holds a certificate
-      - "${EMONDRIAN_PORT:-80}:80"
-      - "${EMONDRIAN_TLS_PORT:-443}:443"
+      # EMONDRIAN_BIND: the address it listens on. setup.sh writes 127.0.0.1 (this computer only)
+      # on a new install while authentication is off; authentication.sh on opens it to the network
+      - "${EMONDRIAN_BIND:-0.0.0.0}:${EMONDRIAN_PORT:-80}:80"
+      - "${EMONDRIAN_BIND:-0.0.0.0}:${EMONDRIAN_TLS_PORT:-443}:443"
     environment:
       PUBLIC_URL: ${PUBLIC_URL}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth

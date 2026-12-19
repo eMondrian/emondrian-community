@@ -100,6 +100,37 @@ esac
 set_enabled "$enabled"
 write_state "$enabled"
 ./auth/scripts/apply-config.sh
+
+# Where the front door listens (EMONDRIAN_BIND in .env): with logins it may serve the network, so
+# "on" opens a server kept to this computer; "off" offers to keep it to this computer again.
+bind_value() {
+    { grep -E '^[[:space:]]*EMONDRIAN_BIND=' .env 2>/dev/null || true; } | tail -1 | cut -d= -f2-
+}
+rebind() {  # address
+    if grep -qE '^[[:space:]]*EMONDRIAN_BIND=' .env; then
+        sed -i.bak "s|^[[:space:]]*EMONDRIAN_BIND=.*|EMONDRIAN_BIND=$1|" .env && rm -f .env.bak
+    else
+        printf 'EMONDRIAN_BIND=%s\n' "$1" >> .env
+    fi
+    # Recreates the gateway only (a few seconds); everything else keeps running. COMPOSE_FILE in
+    # .env names the compose files (init.sh writes it), so an installation's own additions count.
+    docker compose up -d --no-deps auth_gateway > /dev/null
+    echo "The front door now listens on $1."
+}
+if [ "$enabled" = false ] && [ "$(bind_value)" = 127.0.0.1 ]; then
+    rebind 0.0.0.0
+elif [ "$enabled" = true ] && [ "$(bind_value)" != 127.0.0.1 ]; then
+    if [ -t 0 ]; then
+        read -r -p "Without logins everybody on the network has all rights. Keep the server to this computer (127.0.0.1)? [Y/n] " keep
+        case "${keep:-Y}" in
+            [Nn]*) echo "It stays open to the network." ;;
+            *) rebind 127.0.0.1 ;;
+        esac
+    else
+        echo "WARNING: the front door listens on every network (EMONDRIAN_BIND=$(bind_value)), so everybody"
+        echo "  who reaches it has all rights. EMONDRIAN_BIND=127.0.0.1 in .env and docker compose up -d keep it to this computer."
+    fi
+fi
 echo
 if [ "$enabled" = true ]; then
     echo "Authentication is OFF: everybody who reaches the server gets in without logging in."

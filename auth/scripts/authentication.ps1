@@ -139,6 +139,35 @@ if ($Gateway) {
     Write-Host "auth gateway reloaded"
 }
 
+# Where the front door listens (EMONDRIAN_BIND in .env): with logins it may serve the network, so
+# "on" opens a server kept to this computer; "off" offers to keep it to this computer again.
+function Get-Bind {
+    if (-not (Test-Path ".env")) { return "" }
+    $Line = Select-String -Path ".env" -Pattern '^\s*EMONDRIAN_BIND=' | Select-Object -Last 1
+    if ($Line) { return $Line.Line.Substring($Line.Line.IndexOf("=") + 1) }
+    return ""
+}
+function Set-Bind([string]$Address) {
+    $Lines = @(Get-Content -Path ".env" | Where-Object { $_ -notmatch '^\s*EMONDRIAN_BIND=' }) + "EMONDRIAN_BIND=$Address"
+    Set-Content -Path ".env" -Value $Lines
+    # Recreates the gateway only (a few seconds); everything else keeps running
+    & docker compose up -d --no-deps auth_gateway *> $null
+    Write-Host "The front door now listens on $Address."
+}
+if (-not $WantOpen -and (Get-Bind) -eq "127.0.0.1") {
+    Set-Bind "0.0.0.0"
+}
+elseif ($WantOpen -and (Get-Bind) -ne "127.0.0.1") {
+    if ([Environment]::UserInteractive) {
+        $Keep = Read-Host "Without logins everybody on the network has all rights. Keep the server to this computer (127.0.0.1)? [Y/n]"
+        if ($Keep -match '^[Nn]') { Write-Host "It stays open to the network." } else { Set-Bind "127.0.0.1" }
+    }
+    else {
+        Write-Host "WARNING: the front door listens on every network, so everybody who reaches it has all rights."
+        Write-Host "  EMONDRIAN_BIND=127.0.0.1 in .env and docker compose up -d keep it to this computer."
+    }
+}
+
 Write-Host ""
 if ($WantOpen) {
     Write-Host "Authentication is OFF: everybody who reaches the server gets in without logging in."

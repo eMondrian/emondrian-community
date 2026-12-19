@@ -563,10 +563,29 @@ them, and running `docker-compose.yml` alone, without them, is not supported.
 **After setup, authentication is off**: anyone who can reach the server is the
 user `guest` with all rights — they can query data, edit schemas, read logs and,
 through MCP, overwrite schemas and install drivers. That is meant for trying
-eMondrian on your own machine or a trusted network. Switch it on with
+eMondrian on your own machine. Switch it on with
 `./auth/scripts/authentication.sh on` (Windows: `.\auth\scripts\authentication.ps1 on`),
 then log in as `admin` with the password `0` and choose a new one. It takes
 effect at once, without a restart.
+
+### Network access
+
+While authentication is off, a new installation listens on this computer only:
+`http://localhost` works, other computers cannot reach it. `EMONDRIAN_BIND` in `.env`
+holds the address (`127.0.0.1`). When setup runs over SSH, or `PUBLIC_URL` names
+another host, it asks who will use the server.
+
+To let other computers in:
+
+- **With logins (recommended):** `./auth/scripts/authentication.sh on`
+  (Windows: `.\auth\scripts\authentication.ps1 on`). It also opens the server to
+  the network (`EMONDRIAN_BIND=0.0.0.0`), restarting only the gateway for a few seconds.
+- **Without logins:** set `EMONDRIAN_BIND=0.0.0.0` in `.env` and run `docker compose up -d`.
+  Everybody on the network then has all rights.
+
+`authentication.sh off` asks whether to keep the server to this computer again.
+An installation whose `.env` has no `EMONDRIAN_BIND` listens on every network, as
+it did when it was set up; setup then says so.
 
 Before others connect, set `PUBLIC_URL` in `.env` to the address they open and
 turn on HTTPS: without it passwords travel unencrypted, and the login page works

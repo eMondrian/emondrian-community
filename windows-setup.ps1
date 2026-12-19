@@ -464,6 +464,7 @@ if (-not (Test-Path $EnvFile)) {
     Copy-Item `
         -Path $EnvExample `
         -Destination $EnvFile
+    $EnvCreated = $true
 
     Write-Host ".env: created"
 }
@@ -715,6 +716,52 @@ if (-not (Select-String -Path $SecurityFile -Pattern '^\s*mondrian\.security\.da
 }
 
 $AuthState = (& (Join-Path $ScriptDir "auth/scripts/authentication.ps1") status | Out-String).Trim()
+
+# ============================================================
+# Network access
+# ============================================================
+
+# Without authentication everybody who reaches the server has all rights. A new install therefore
+# listens on this computer only (EMONDRIAN_BIND=127.0.0.1) until authentication is on. An existing
+# .env is left as it is.
+function Get-EnvValue([string]$Key) {
+    $Line = Select-String -Path $EnvFile -Pattern "^\s*$Key=" | Select-Object -Last 1
+    if ($Line) { return $Line.Line.Substring($Line.Line.IndexOf("=") + 1) }
+    return ""
+}
+function Set-EnvValue([string]$Key, [string]$Value) {
+    $Lines = @(Get-Content -Path $EnvFile | Where-Object { $_ -notmatch "^\s*$Key=" }) + "$Key=$Value"
+    Set-Content -Path $EnvFile -Value $Lines
+}
+
+$AuthTurnOn = $false
+$OpenNetworkWarning = $false
+if (-not (Get-EnvValue "EMONDRIAN_BIND") -and $AuthState -eq "off") {
+    if ($EnvCreated) {
+        $Url = Get-EnvValue "PUBLIC_URL"
+        $Remote = -not ($Url -eq "" -or $Url -like "http://localhost*" -or $Url -like "https://localhost*" -or $Url -like "http://127.0.0.1*" -or $Url -like "https://127.0.0.1*")
+        $Choice = "3"
+        if ($Remote -and [Environment]::UserInteractive) {
+            Write-Host ""
+            Write-Host "Authentication is off: without a login everybody who reaches this server has all rights."
+            Write-Host "Who will use this server?"
+            Write-Host "  1) People on the network, with logins: switch authentication on now (recommended)"
+            Write-Host "  2) People on the network, without logins: everybody gets all rights"
+            Write-Host "  3) Only this computer (http://localhost)"
+            $Choice = Read-Host "Choose 1, 2 or 3 [1]"
+            if (-not $Choice) { $Choice = "1" }
+        }
+        switch ($Choice) {
+            "1" { Set-EnvValue "EMONDRIAN_BIND" "0.0.0.0"; $AuthTurnOn = $true }
+            "2" { Set-EnvValue "EMONDRIAN_BIND" "0.0.0.0" }
+            default { Set-EnvValue "EMONDRIAN_BIND" "127.0.0.1" }
+        }
+        Write-Host ".env: EMONDRIAN_BIND=$(Get-EnvValue 'EMONDRIAN_BIND')"
+    }
+    else {
+        $OpenNetworkWarning = $true
+    }
+}
 
 # ============================================================
 # WSL
@@ -1074,11 +1121,33 @@ else {
 }
 Write-Host ""
 
+if ($AuthTurnOn) {
+    & (Join-Path $ScriptDir "auth/scripts/authentication.ps1") on | Out-Null
+    $AuthState = "on"
+    Write-Host "Authentication: switched ON, as you chose. Log in as admin, first password 0"
+    Write-Host "(you choose a new one at once)."
+    Write-Host ""
+}
+
 if ($AuthState -eq "off") {
     Write-Host "Authentication: OFF - everybody who reaches this server gets in without"
     Write-Host "logging in, with all rights. Excel: Windows authentication, no password."
     Write-Host "  Switch it on (no restart):  .\auth\scripts\authentication.ps1 on"
     Write-Host "  Then log in as admin, first password 0 (you choose a new one at once)."
+    if ((Get-EnvValue "EMONDRIAN_BIND") -eq "127.0.0.1") {
+        Write-Host ""
+        Write-Host "Network access: this computer only (http://localhost), because authentication is off."
+        Write-Host "  For other computers: .\auth\scripts\authentication.ps1 on (recommended), or set"
+        Write-Host "  EMONDRIAN_BIND=0.0.0.0 in .env and run docker compose up -d (everybody on the"
+        Write-Host "  network then gets all rights)."
+    }
+    elseif ($OpenNetworkWarning -or (Get-EnvValue "EMONDRIAN_BIND") -eq "0.0.0.0") {
+        Write-Host ""
+        Write-Host "WARNING: this server is open to the network without logins: everybody who reaches"
+        Write-Host "  it has all rights. Switch authentication on (.\auth\scripts\authentication.ps1 on),"
+        Write-Host "  or set EMONDRIAN_BIND=127.0.0.1 in .env and run docker compose up -d to keep it to"
+        Write-Host "  this computer."
+    }
 }
 else {
     Write-Host "Authentication: ON - log in with your user name and password."

@@ -313,6 +313,7 @@ if [ ! -f ".env" ]; then
     echo "Creating .env from .env.example..."
 
     cp .env.example .env
+    ENV_CREATED=1
 
     echo ".env: created"
 else
@@ -414,6 +415,56 @@ if ! ./auth/scripts/init.sh --url "$WEB_BASE" --open --no-start; then
 fi
 
 AUTH_STATE="$(./auth/scripts/authentication.sh status)"
+
+# ============================================================
+# Network access
+# ============================================================
+
+# Without authentication everybody who reaches the server has all rights. A new install therefore
+# listens on this computer only (EMONDRIAN_BIND=127.0.0.1) until authentication is on. An existing
+# .env is left as it is.
+env_value() {
+    { grep -E "^[[:space:]]*$1=" .env || true; } | tail -1 | cut -d= -f2-
+}
+set_env() {
+    if grep -qE "^[[:space:]]*$1=" .env; then
+        sed -i.bak "s|^[[:space:]]*$1=.*|$1=$2|" .env && rm -f .env.bak
+    else
+        printf '%s=%s\n' "$1" "$2" >> .env
+    fi
+}
+
+AUTH_TURN_ON=0
+OPEN_NETWORK_WARNING=0
+if [ -z "$(env_value EMONDRIAN_BIND)" ] && [ "$AUTH_STATE" = off ]; then
+    if [ "${ENV_CREATED:-0}" = 1 ]; then
+        case "$(env_value PUBLIC_URL)" in
+            http://localhost*|https://localhost*|http://127.0.0.1*|https://127.0.0.1*|"") remote=0 ;;
+            *) remote=1 ;;
+        esac
+        [ -n "${SSH_CONNECTION:-}" ] && remote=1
+        choice=3
+        if [ "$remote" = 1 ] && [ -t 0 ]; then
+            echo
+            echo "Authentication is off: without a login everybody who reaches this server has all rights."
+            echo "Who will use this server?"
+            echo "  1) People on the network, with logins: switch authentication on now (recommended)"
+            echo "  2) People on the network, without logins: everybody gets all rights"
+            echo "  3) Only this computer (http://localhost)"
+            read -r -p "Choose 1, 2 or 3 [1]: " choice
+            choice="${choice:-1}"
+        fi
+        case "$choice" in
+            1) set_env EMONDRIAN_BIND 0.0.0.0; AUTH_TURN_ON=1 ;;
+            2) set_env EMONDRIAN_BIND 0.0.0.0 ;;
+            *) set_env EMONDRIAN_BIND 127.0.0.1 ;;
+        esac
+        echo ".env: EMONDRIAN_BIND=$(env_value EMONDRIAN_BIND)"
+    else
+        OPEN_NETWORK_WARNING=1
+    fi
+fi
+export EMONDRIAN_BIND="$(env_value EMONDRIAN_BIND)"
 
 # ============================================================
 # Make scripts executable
@@ -726,11 +777,32 @@ else
 fi
 echo
 
+if [ "$AUTH_TURN_ON" = 1 ]; then
+    ./auth/scripts/authentication.sh on > /dev/null
+    AUTH_STATE=on
+    echo "Authentication: switched ON, as you chose. Log in as admin, first password 0"
+    echo "(you choose a new one at once)."
+    echo
+fi
+
 if [ "$AUTH_STATE" = off ]; then
     echo "Authentication: OFF - everybody who reaches this server gets in without"
     echo "logging in, with all rights. Excel: Windows authentication, no password."
     echo "  Switch it on (no restart):  ./auth/scripts/authentication.sh on"
     echo "  Then log in as admin, first password 0 (you choose a new one at once)."
+    if [ "$(env_value EMONDRIAN_BIND)" = 127.0.0.1 ]; then
+        echo
+        echo "Network access: this computer only (http://localhost), because authentication is off."
+        echo "  For other computers: ./auth/scripts/authentication.sh on (recommended), or set"
+        echo "  EMONDRIAN_BIND=0.0.0.0 in .env and run docker compose up -d (everybody on the"
+        echo "  network then gets all rights)."
+    elif [ "$OPEN_NETWORK_WARNING" = 1 ] || [ "$(env_value EMONDRIAN_BIND)" = 0.0.0.0 ]; then
+        echo
+        echo "WARNING: this server is open to the network without logins: everybody who reaches"
+        echo "  it has all rights. Switch authentication on (./auth/scripts/authentication.sh on),"
+        echo "  or set EMONDRIAN_BIND=127.0.0.1 in .env and run docker compose up -d to keep it to"
+        echo "  this computer."
+    fi
 else
     echo "Authentication: ON - log in with your user name and password."
     echo "  Switch it off (no restart): ./auth/scripts/authentication.sh off"
