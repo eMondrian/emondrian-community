@@ -20,13 +20,13 @@ Server `10.0.126` · modules `0.0.0.142` · OLAP Client `1.2.3` · Dashboard `0.
 
 A security release. Run `./setup.sh` once after upgrading (Windows: `windows-setup.ps1`): it sets the new ClickHouse passwords in `.env`. Until then the stack runs as before.
 
-- **Tighter role checks.** Session calculated members and sets created over XML/A, and filters on member names and keys in subselects and DAX, now respect the caller's role. Drillthrough is not available to roles that restrict a cube.
+- **Tighter role checks.** Session calculated members and sets created over XML/A, and filters on member names and keys in subselects and DAX, now respect the caller's role.
 - **Stricter checks in the MCP tools.** SQL given to the source-checking tools is checked more strictly. Connection strings and schema paths registered through MCP are limited to supported databases, safe driver options and the `/WEB-INF/schema/` folder.
 - **Administrative changes through AI agents need a server setting.** Changing a user's e-mail, adding someone to the administrators' group, writing server rights and switching authentication off are refused through MCP unless `-Demondrian.mcp.adminChanges=true` is set. Every MCP tool now says whether it only reads or may change something.
-- **Dashboard links open a view-only session.** The browser no longer keeps the token: it gets a session for that one dashboard, which can only view it. A dashboard link contains your personal token: share it like a password.
+- **Dashboard links open a view-only session.** The browser keeps only a session for that one dashboard, which can only view it. A dashboard link contains your personal token: share it like a password.
 - **The bundled ClickHouse has a password, and eMondrian connects with a read-only user.**
-- **Fewer secrets in the server.** The eMondrian container no longer receives other services' secrets, heap dumps are kept out of the logs folder, `read_logs` serves text logs only, and secret-looking values are masked in more forms.
-- **What AI agents read is the administrator's choice.** Agents read a catalog's real data unless the administrator switches it, or the whole server, to its synthetic twin (`agentAccess`). Use synthetic data when the agent's model runs outside your network. The documentation no longer promises masked results.
+- **Fewer secrets in the server.** Each container receives only its own secrets, heap dumps are kept out of the logs folder, `read_logs` serves text logs only, and secret-looking values are masked in more forms.
+- **What AI agents read is the administrator's choice.** Agents read a catalog's real data unless the administrator switches it, or the whole server, to its synthetic twin (`agentAccess`). Use synthetic data when the agent's model runs outside your network.
 - **Chat `0.2.0`:** Chat asks before reading the server's logs or settings, and only links to this server are clickable in its answers.
 - **PostgreSQL JDBC driver `42.7.4`.**
 
