@@ -227,6 +227,8 @@ local function api_with_link(token)
 end
 
 function M.api()
+  -- The dashboard link's cookie ends here: read, then removed from what is proxied (link.lua)
+  link.strip_cookies()
   -- CORS pre-flights carry no credentials. On XML/A and the API the gateway answers them itself
   -- from cors.allowed_origins (cors.lua); MCP's go on to the entry container as before.
   if ngx.req.get_method() == "OPTIONS" then
@@ -283,18 +285,30 @@ function M.api()
     -- The browser OLAP client calls /xmla with the session cookie of the page it runs on
     method = "session"
     claims = oidc.session("deny")
-    -- A dashboard opened with a token in its address runs its MDX here with the cookie (link.lua)
+    -- A dashboard opened with a token in its address runs its MDX here in its link session
+    -- (link.lua): read-only, Discover and queries
     if not claims and link.cookie() and link.cookie_path(ngx.var.uri) then
-      local cookie = link.cookie()
+      local session = link.session()
+      if not session then
+        link.clear_cookie()
+        return login_required()
+      end
       local reason
-      claims, reason = link.verify(cookie)
+      claims, reason = link.verify(session.token)
       if reason == "unavailable" then
         return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
       end
       if not claims then
-        link.raw_log(ngx.NOTICE, "token " .. link.hint(cookie) .. " (cookie) from " .. ngx.var.remote_addr
+        link.raw_log(ngx.NOTICE, "token " .. link.hint(session.token) .. " (link session) from " .. ngx.var.remote_addr
                      .. " refused: " .. tostring(reason))
+        link.clear_cookie()
         return login_required()
+      end
+      local allowed, why = link.allows_xmla()
+      if not allowed then
+        link.raw_log(ngx.NOTICE, "link session of " .. link.hint(session.token) .. " from " .. ngx.var.remote_addr
+                     .. " refused on XML/A: " .. tostring(why))
+        return forbidden("This dashboard link only reads its dashboard's data (" .. tostring(why) .. ").")
       end
       method = "link"
     end
@@ -354,15 +368,18 @@ link_web = function()
     if not claims then
       return link_refused(token, expires or "no user")
     end
-    -- The token goes into a cookie; the address the browser keeps has none, and keeps the rest
-    link.set_cookie(token, expires)
+    -- A link session for this dashboard; its cookie carries a session id, never the token, and the
+    -- address the browser keeps has no token but keeps the rest
+    local dashboard = ngx.var.uri:match("^/dashboard/d/([A-Za-z0-9_-]+)/?$")
+    if not link.open_session(token, dashboard, expires) then
+      return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+    end
     ngx.header["Cache-Control"] = "no-store"
     ngx.header["Referrer-Policy"] = "no-referrer"
     return ngx.redirect(link.address_without_token(), ngx.HTTP_MOVED_TEMPORARILY)
   end
 
-  local cookie = link.cookie()
-  if not cookie then
+  if not link.cookie() then
     return false
   end
   if ngx.var.uri == "/logout" then
@@ -376,20 +393,35 @@ link_web = function()
   if oidc.session("deny") then
     return false
   end
-  local claims, reason = link.verify(cookie)
+  local session = link.session()
+  if not session then
+    link.clear_cookie()
+    return false
+  end
+  local claims, reason = link.verify(session.token)
   if reason == "unavailable" then
     return ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
   end
   if not claims or not identity.set(claims, "link") then
-    link.raw_log(ngx.NOTICE, "token " .. link.hint(cookie) .. " (cookie) from " .. ngx.var.remote_addr
+    link.raw_log(ngx.NOTICE, "token " .. link.hint(session.token) .. " (link session) from " .. ngx.var.remote_addr
                  .. " ended: " .. tostring(reason))
     link.clear_cookie()
     return false
+  end
+  -- A link session views its one dashboard and nothing else (link.lua)
+  local allowed, why = link.allows_web(session.dashboard)
+  if not allowed then
+    link.raw_log(ngx.NOTICE, "link session of " .. link.hint(session.token) .. " from " .. ngx.var.remote_addr
+                 .. " refused " .. ngx.req.get_method() .. " " .. ngx.var.uri .. ": " .. tostring(why))
+    return forbidden("This dashboard link opens one dashboard to view: " .. tostring(why)
+                     .. ". Sign in to eMondrian for more.")
   end
   return true
 end
 
 function M.web()
+  -- The dashboard link's cookie ends here: read, then removed from what is proxied (link.lua)
+  link.strip_cookies()
   if config.open_access_on() then
     -- No login, so nothing to log out of or to come back to
     if ngx.var.uri == "/logout" or ngx.var.uri == "/redirect_uri" then

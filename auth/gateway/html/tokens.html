@@ -65,8 +65,10 @@
     <h2>Copy it now — it is not shown again</h2>
     <div id="values"></div>
     <p class="muted">Anyone who has the token has <span id="owner-says"></span> access to eMondrian until it expires
-      or is revoked: send it over a channel only its user reads. A link with the token in it opens without signing
-      in, so issue links for a user who may only read, and use a separate user for each consumer (a portal's
+      or is revoked: send it over a channel only its user reads. A dashboard link carries the token, so it works
+      like the user's password: opened in a browser it only shows that dashboard, but whoever has the link can use
+      the token elsewhere too (Excel, Power BI, scripts, AI agents) until a new token is issued, which revokes this
+      one. Issue links for a user who may only read, and use a separate user for each consumer (a portal's
       backend, a client's links): revoking one then never stops the other.</p>
   </section>
 
@@ -209,7 +211,7 @@
       const values = $("values");
       values.replaceChildren();
       const base = location.origin;
-      if (dashboard) values.append(value("Link to the dashboard (opens without signing in)",
+      if (dashboard) values.append(value("Link to the dashboard (opens without signing in; it carries the token, keep it like a password)",
         `${base}/dashboard/d/${encodeURIComponent(dashboard)}?emondrian_token=${t.token}`));
       values.append(value("Token", t.token));
       values.append(value("Power BI live connection: the server address", `${base}/xmla?emondrian_token=${t.token}`));
