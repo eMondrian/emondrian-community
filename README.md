@@ -346,9 +346,13 @@ the security file. To turn them off, set `ENABLE_SERVICE_DASHBOARD=false` in `.e
 eMondrian Chat at `http://localhost/chat/` is an AI assistant: people ask in
 plain words, and it describes the cubes, runs queries and builds or changes
 dashboards through the MCP server, as the signed-in person. On a dashboard,
-**Edit with AI** opens it beside the dashboard. The agent sees query results
-masked; the real numbers are shown in the browser, which runs the queries itself.
-Questions and masked results go to the Claude API, the only call out of the stack.
+**Edit with AI** opens it beside the dashboard. The tables people see run in
+their browser, as them. The agent itself reads what the administrator allows,
+catalog by catalog: the real data (the default), only its synthetic twin, or
+nothing (`agentAccess`, see [Synthetic catalogs](#synthetic-catalogs)).
+Questions and what the agent reads go to the Claude API, the only call out of
+the stack: switch catalogs to synthetic data when the model runs outside your
+network. With a model inside it, synthetic data is not needed.
 
 It is off by default. To turn it on, set `ENABLE_SERVICE_CHAT=true` and
 `ANTHROPIC_API_KEY` in `.env`, then run `docker compose --profile chat up -d`.
