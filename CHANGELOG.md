@@ -14,6 +14,17 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.19.2
+
+Server `10.0.127` · modules `0.0.0.144` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **set_security accepts every right of the server**, including `dashboard.manage`: the MCP server takes the list of rights from the server itself.
+- **read_shared_file:** AI agents read text files from the shared folder, up to 1 MB each, with the same right as `list_shared_files` (`database="read"`). `validate_schema` checks a schema file from the shared folder too (`xml="share:<path>"`).
+- **list_source_credentials shows where each source is:** host, port and database, next to the variables a catalog uses.
+- **install_driver looks up the SHA-256 on Maven Central** for `maven:` coordinates and shows it, so the person confirms it before the driver is installed.
+- **generate_synthetic_catalog builds twins of schemas with time hierarchies without an All member and measures defined by an SQL expression**; such a measure becomes a stored column of the synthetic fact.
+- **synthetic_catalog_status reports the cause and the step** when a generation stops.
+
 ## 2026.12.19.1
 
 Server `10.0.127` · modules `0.0.0.143` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
