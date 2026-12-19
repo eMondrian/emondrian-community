@@ -1,7 +1,7 @@
 services:
 
   eMondrian:
-    image: emondrian/emondrian:10.0.125
+    image: emondrian/emondrian:10.0.126
     container_name: emondrian_service
     volumes:
       - ./logs:/usr/local/tomcat/logs
@@ -134,7 +134,7 @@ services:
   # Dashboards an AI agent builds through MCP, at /dashboard/. Needs a licence key with the
   # DASHBOARD module in ./modules; without one it answers with where to get a key.
   dashboard:
-    image: emondrian/dashboard:0.3.3
+    image: emondrian/dashboard:0.3.4
     container_name: emondrian_dashboard
     restart: unless-stopped
     environment:
@@ -152,7 +152,7 @@ services:
   # Dashboard's "Edit with AI". Opt-in while it is new: `docker compose --profile chat up -d` with
   # ENABLE_SERVICE_CHAT=true and ANTHROPIC_API_KEY in .env. Needs a licence key with the CHAT module.
   chat:
-    image: emondrian/chat:0.1.0
+    image: emondrian/chat:0.2.0
     container_name: emondrian_chat
     restart: unless-stopped
     profiles: [chat]
