@@ -6,6 +6,10 @@ CLICKHOUSE_CLIENT=(
   --host=127.0.0.1
   --multiquery
 )
+# The administrator's password, once setup.sh has set one (.env CLICKHOUSE_ADMIN_PASSWORD).
+if [ -n "${CLICKHOUSE_ADMIN_PASSWORD:-}" ]; then
+  CLICKHOUSE_CLIENT+=(--password "$CLICKHOUSE_ADMIN_PASSWORD")
+fi
 
 DATA_DIR="/data/ontime"
 

@@ -319,8 +319,18 @@ else
     echo ".env: already exists"
 fi
 
-# The synthetic users' passwords: random, filled in once, kept afterwards.
-for key in EMONDRIAN_SYN_WRITER_PASSWORD EMONDRIAN_SYN_READER_PASSWORD; do
+# The read-only ClickHouse user eMondrian connects as, for a .env written before it existed.
+if ! grep -qE "^[[:space:]]*EMONDRIAN_SRC_CLICKHOUSE_USER=[^[:space:]]" .env; then
+    if grep -qE "^[[:space:]]*EMONDRIAN_SRC_CLICKHOUSE_USER=" .env; then
+        sed -i.bak "s|^[[:space:]]*EMONDRIAN_SRC_CLICKHOUSE_USER=.*|EMONDRIAN_SRC_CLICKHOUSE_USER=emondrian_reader|" .env && rm -f .env.bak
+    else
+        printf '%s=%s\n' EMONDRIAN_SRC_CLICKHOUSE_USER emondrian_reader >> .env
+    fi
+    echo ".env: EMONDRIAN_SRC_CLICKHOUSE_USER set"
+fi
+
+# The ClickHouse and synthetic users' passwords: random, filled in once, kept afterwards.
+for key in CLICKHOUSE_ADMIN_PASSWORD EMONDRIAN_SRC_CLICKHOUSE_PASSWORD EMONDRIAN_SYN_WRITER_PASSWORD EMONDRIAN_SYN_READER_PASSWORD; do
     if ! grep -qE "^[[:space:]]*${key}=[^[:space:]]" .env; then
         value=$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)
         if grep -qE "^[[:space:]]*${key}=" .env; then

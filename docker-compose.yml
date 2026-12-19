@@ -24,6 +24,19 @@ services:
       TZ: Europe/Zurich
       # Tomcat defaults to 0027, which makes ./logs unreadable to the host user.
       UMASK: "0022"
+      # The read-only ClickHouse user OnTime connects as (datasources.xml). The defaults keep a .env
+      # from before it working as it did, as ClickHouse's default user without a password, until
+      # setup.sh is run again.
+      EMONDRIAN_SRC_CLICKHOUSE_USER: ${EMONDRIAN_SRC_CLICKHOUSE_USER:-default}
+      EMONDRIAN_SRC_CLICKHOUSE_PASSWORD: ${EMONDRIAN_SRC_CLICKHOUSE_PASSWORD:-}
+      # .env reaches this container whole (env_file above, for the EMONDRIAN_SRC_* credentials of
+      # your own sources); the secrets of other services are emptied here, so the server, and
+      # anything that runs in it, never holds them.
+      CLICKHOUSE_ADMIN_PASSWORD: ""
+      KEYCLOAK_ADMIN_PASSWORD: ""
+      KEYCLOAK_DB_PASSWORD: ""
+      OIDC_CLIENT_SECRET: ""
+      ANTHROPIC_API_KEY: ""
       # No emondrian.mcp.connectString here any more: modules 0.0.0.48 removed the only
       # two tools that read it (list-cubes, run-mdx-query), which saw just that one schema
       # -- an agent asking for cubes got FoodMart's and never learned OnTime existed. Every
@@ -45,7 +58,9 @@ services:
     environment:
       CLICKHOUSE_USER: default
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
-      CLICKHOUSE_PASSWORD: ""
+      # The administrator's password (setup.sh writes it into .env). Before it, the default user had
+      # none and every container on the network had every right on every table.
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-}
     restart: unless-stopped
     ulimits:
       nofile:
@@ -68,6 +83,8 @@ services:
       - ./clickhouse/init-scripts/ontime-star.sql:/ontime-star.sql:ro
       - ./clickhouse/init-scripts/ontime-star-fact.sql:/ontime-star-fact.sql:ro
     network_mode: "service:clickhouse"
+    environment:
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-}
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -82,6 +99,9 @@ services:
       - ./clickhouse/init-scripts/init-synthetic.sh:/init-synthetic.sh:ro
     network_mode: "service:clickhouse"
     environment:
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-}
+      EMONDRIAN_SRC_CLICKHOUSE_USER: ${EMONDRIAN_SRC_CLICKHOUSE_USER:-}
+      EMONDRIAN_SRC_CLICKHOUSE_PASSWORD: ${EMONDRIAN_SRC_CLICKHOUSE_PASSWORD:-}
       EMONDRIAN_SYN_WRITER_PASSWORD: ${EMONDRIAN_SYN_WRITER_PASSWORD:-}
       EMONDRIAN_SYN_READER_PASSWORD: ${EMONDRIAN_SYN_READER_PASSWORD:-}
     depends_on:

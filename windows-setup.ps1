@@ -471,8 +471,21 @@ else {
     Write-Host ".env: already exists"
 }
 
-# The synthetic users' passwords: random, filled in once, kept afterwards.
-foreach ($Key in @("EMONDRIAN_SYN_WRITER_PASSWORD", "EMONDRIAN_SYN_READER_PASSWORD")) {
+# The read-only ClickHouse user eMondrian connects as, for a .env written before it existed.
+$Lines = @(Get-Content -Path $EnvFile)
+if (-not ($Lines | Where-Object { $_ -match "^\s*EMONDRIAN_SRC_CLICKHOUSE_USER=\S" })) {
+    if ($Lines | Where-Object { $_ -match "^\s*EMONDRIAN_SRC_CLICKHOUSE_USER=" }) {
+        $Lines = $Lines | ForEach-Object { if ($_ -match "^\s*EMONDRIAN_SRC_CLICKHOUSE_USER=") { "EMONDRIAN_SRC_CLICKHOUSE_USER=emondrian_reader" } else { $_ } }
+    }
+    else {
+        $Lines += "EMONDRIAN_SRC_CLICKHOUSE_USER=emondrian_reader"
+    }
+    Set-Content -Path $EnvFile -Value $Lines
+    Write-Host ".env: EMONDRIAN_SRC_CLICKHOUSE_USER set"
+}
+
+# The ClickHouse and synthetic users' passwords: random, filled in once, kept afterwards.
+foreach ($Key in @("CLICKHOUSE_ADMIN_PASSWORD", "EMONDRIAN_SRC_CLICKHOUSE_PASSWORD", "EMONDRIAN_SYN_WRITER_PASSWORD", "EMONDRIAN_SYN_READER_PASSWORD")) {
     $Lines = @(Get-Content -Path $EnvFile)
     if (-not ($Lines | Where-Object { $_ -match "^\s*$Key=\S" })) {
         $Bytes = New-Object byte[] 48
