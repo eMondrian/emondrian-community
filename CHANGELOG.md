@@ -14,6 +14,25 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.19.1
+
+Server `10.0.127` · modules `0.0.0.143` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+A security release that includes everything in 2026.12.19. Run `./setup.sh` once after upgrading (Windows: `windows-setup.ps1`): it sets the ClickHouse passwords in `.env`. Until then the stack runs as before.
+
+- **Network access follows authentication.** While authentication is off, a new installation listens on this computer only (`http://localhost`). `./auth/scripts/authentication.sh on` opens it to the network. When setup runs over SSH, or `PUBLIC_URL` names another host, it asks who will use the server. An installation's existing address stays as it is (`EMONDRIAN_BIND` in `.env`; README, Network access).
+- **Data through the authentication gateway.** With authentication set up, XML/A, the REST and licence APIs, MCP and the logs answer requests that come through the gateway. `/health`, `/metrics` and the server's pages answer every caller. The Dashboard sends its checks with the signed-in user (`GATEWAY_ONLY`, set in the compose files). `-Dmondrian.security.directDataRequests=allow` serves direct requests from inside the stack.
+- **Users outside every role.** In a schema that declares roles, a user whom no role names gets the schema's `defaultRole`, or no cube when the schema declares none. A schema without roles shows all its data to everybody. FoodMart declares `defaultRole="Everyone"`, which shows all of it. `-Dmondrian.security.noRoleNoAccess=false` gives users outside every role the whole schema.
+- **Tighter role checks.** Session calculated members and sets created over XML/A, and filters on member names and keys in subselects and DAX, now respect the caller's role.
+- **Stricter checks in the MCP tools.** SQL given to the source-checking tools is checked more strictly. Connection strings and schema paths registered through MCP are limited to supported databases, safe driver options and the `/WEB-INF/schema/` folder.
+- **Administrative changes through AI agents need a server setting.** Changing a user's e-mail, adding someone to the administrators' group, writing server rights and switching authentication off are refused through MCP unless `-Demondrian.mcp.adminChanges=true` is set. Every MCP tool now says whether it only reads or may change something.
+- **Dashboard links open a view-only session.** The browser keeps only a session for that one dashboard, which can only view it. A dashboard link contains your personal token: share it like a password.
+- **The bundled ClickHouse has a password, and eMondrian connects with a read-only user.**
+- **Fewer secrets in the server.** Each container receives only its own secrets, heap dumps are kept out of the logs folder, `read_logs` serves text logs only, and secret-looking values are masked in more forms.
+- **What AI agents read is the administrator's choice.** Agents read a catalog's real data unless the administrator switches it, or the whole server, to its synthetic twin (`agentAccess`). Use synthetic data when the agent's model runs outside your network.
+- **Chat `0.2.0`:** Chat asks before reading the server's logs or settings, and only links to this server are clickable in its answers.
+- **PostgreSQL JDBC driver `42.7.4`.**
+
 ## 2026.12.19
 
 Server `10.0.126` · modules `0.0.0.142` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
