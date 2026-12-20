@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.20.1
+
+Server `10.0.129` · modules `0.0.0.146` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Faster queries with tracing on**: with statement text in traces (the default when tracing is enabled), every MDX and SQL statement is scrubbed of credentials and file names before it goes into a span. That scrubbing now takes time in proportion to the statement's length, and only the part a span keeps is scrubbed; long statements were spending seconds there. The MCP traffic log scrubs its entries the same way.
+- **Less work per cell**: `ValidMeasure` in virtual cubes, member comparisons under `EXISTING` and similar functions, and the cancellation check during evaluation each do less per cell. Results are the same.
+- **Failed SQL statements are easier to tell apart in the Enterprise workload log**: each carries its SQLState, the database's error code and the class of the underlying error, still without the database's message.
+
 ## 2026.12.20
 
 Server `10.0.128` · modules `0.0.0.145` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
