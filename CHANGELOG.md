@@ -14,6 +14,12 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.20
+
+Server `10.0.128` · modules `0.0.0.145` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **The engine describes every SQL statement it sends**: the fact or aggregate table, the columns as cube levels and how each was filtered, the measures with their aggregators, and the time and rows it took, without data values. eMondrian Enterprise's workload module writes these to a log and ranks them by cost for an AI agent (`workload_summary`), as the base for aggregation and projection advice. Without that module the engine prepares nothing, so queries run as before.
+
 ## 2026.12.19.2
 
 Server `10.0.127` · modules `0.0.0.144` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
