@@ -14,6 +14,13 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.21
+
+Server `10.0.130` · modules `0.0.0.147` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Calculated measures with `EXISTING` are much faster**: `Tail`, `Head` and `.Item` over `EXISTING <level>.Members` used to evaluate the set again in every cell; the server now evaluates it once for each context it depends on and reuses it for the rest of the query (as `Count` and the other aggregates already did). On FoodMart, such a measure over 10,281 customers in 552 cells went from about 0.3–0.4 s to under 0.02 s. Results are the same.
+- **The Enterprise workload log carries ClickHouse's error code** for a failed statement (for example 241 for the memory limit), which the ClickHouse driver keeps on its own exception rather than on the standard one.
+
 ## 2026.12.20.1
 
 Server `10.0.129` · modules `0.0.0.146` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
