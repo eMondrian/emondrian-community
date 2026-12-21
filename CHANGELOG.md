@@ -14,6 +14,12 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.21.1
+
+Server `10.0.131` · modules `0.0.0.148` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Faster sorting of tuples**: `Order` over a set of tuples with `BASC` or `BDESC` (what Power BI tables sorted by a value and `TopCount`-style queries use) now evaluates the sort value once per tuple instead of looking it up again in every comparison. On FoodMart, the top 5 of 30,843 customer and product-family pairs by Unit Sales went from 0.42 s to 0.12 s. The order is the same.
+
 ## 2026.12.21
 
 Server `10.0.130` · modules `0.0.0.147` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
