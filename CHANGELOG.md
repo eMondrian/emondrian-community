@@ -14,6 +14,12 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.22.2
+
+Server `10.0.133` · modules `0.0.0.151` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Power BI visuals with a visual-level filter "measure is equal to a value"** on their own row field work again: the query failed with "Hierarchy ... appears in more than one independent axis".
+
 ## 2026.12.22.1
 
 Server `10.0.133` · modules `0.0.0.150` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
