@@ -14,6 +14,15 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.22
+
+Server `10.0.132` · modules `0.0.0.149` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Power BI hierarchy slicers expand**: a slicer over a hierarchy (Country > State > City, Year > Quarter > Month) can now open a node in Power BI Desktop and Service. The model now declares the two DAX capabilities Power BI needs for this ("Super DAX"), and the server answers the queries Power BI sends with them: the slicer's expand, cards under a selection, and matrices sent as one batch of two queries. Checked in Power BI Desktop: every report in our test set shows the same values as before. To switch the capabilities off for a client that misbehaves with them, start the server with `-Demondrian.dax.superDax=false`.
+- **Conditional formatting** (background gradients, data bars) works with the new capabilities: the server answers Power BI's `GROUPBY` query for a value's range.
+- **Grand totals of non-additive measures**: a table's grand total of a measure whose totals the database computes itself is now that total, the same number a card shows. Before, it could differ from the card.
+- **Lighter server under many queries**: each query closes what it opened, is parsed once instead of twice, and no longer stays registered on the cached data it read; idle database and cache threads of a session now exit after a minute. Excel PivotTables with visual totals over a distinct count no longer rebuild their formulas once per row.
+
 ## 2026.12.21.1
 
 Server `10.0.131` · modules `0.0.0.148` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
