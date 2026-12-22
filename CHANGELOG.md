@@ -14,6 +14,14 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.22.1
+
+Server `10.0.133` · modules `0.0.0.150` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+- **Power BI tables grouped by a date** with totals work again: the server could not compute the blank date on a total row and the whole visual failed.
+- **Totals under a visual-level filter**: when a table or matrix is filtered on its own row field by a value (Top N, "is not blank", a condition on a measure), its total now counts only the rows that pass the filter, as in Power BI. Before, the total counted every row.
+- When the server cannot run the query it built for a DAX request, it now writes that query to the log, which makes such reports quick to diagnose.
+
 ## 2026.12.22
 
 Server `10.0.132` · modules `0.0.0.149` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
