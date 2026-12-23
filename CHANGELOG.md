@@ -14,6 +14,23 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.5
+
+Server `10.0.138` · modules `0.0.0.158` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Fixed: a formatted number could show another cell's text.** When several queries ran at the same time, the formatted text of a cell could be wrong if its format was `General Number` or empty. The value itself was always right. Every format now works on a copy of its own.
+
+**Fixed: a date in SQL for Microsoft SQL Server could be another query's date.** Queries running at the same time shared one date formatter, so a condition on a date could be sent with the wrong day. Other databases were not affected.
+
+**New, off by default: compressed answers for Microsoft clients.** The server can compress XML/A answers for clients that offer it. This helps when the client is far from the server or its connection is slow: a 3.1 MB answer was sent as 79 KB. It does not make the queries themselves faster. To turn it on, add this option to the `JAVA_TOOL_OPTIONS` line in `.env` and run `docker compose up -d`:
+
+```bash
+JAVA_TOOL_OPTIONS=-Dmondrian.xmla.CompressResponses=true
+```
+
+- Tested with ADOMD.NET 19.120.4. **Not yet tested with Power BI**, which uses another Microsoft library, so try it on a test server first.
+- Clients that do not offer it get plain text, as before. To turn it off, remove the option and run `docker compose up -d` again.
+
 ## 2026.12.23.4
 
 Server `10.0.137` · modules `0.0.0.157` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
