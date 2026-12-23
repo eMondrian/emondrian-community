@@ -14,6 +14,26 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.2
+
+Server `10.0.136` · modules `0.0.0.155` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+**New: a catalog can share one session between all its users.** By default every session has its own cache, so a user sees the same numbers for a whole session and new data in the next one. That does not change. For a source that is recalculated from time to time, rather than live, set `sharedSession` on the catalog in `datasources.xml`:
+
+```xml
+<Catalog name="FoodMart" sharedSession="true">
+```
+
+Everybody on that catalog then uses one common cache, over XML/A, MCP and the REST API, and the database is asked once. Roles still apply to each user. After the source is recalculated, reset the common cache with an XML/A command; open sessions get the new data at their next query:
+
+```xml
+<ClearCache xmlns="urn:schemas-microsoft-com:xml-analysis"><Object><DatabaseID>FoodMart</DatabaseID></Object></ClearCache>
+```
+
+`REFRESH CUBE [Sales]` on such a catalog, and saving its schema, reset the common cache too. **The two commands need the right `mondrian.security.database.manage`. While that right is granted to nobody in particular, as in the default setup, every user has it**: grant it to your administrators before you share a catalog. A schema file edited by hand needs the command.
+
+Also fixed: in rare cases a request failed with "No server instance has id", for example one visual of a Power BI page, when a garbage collection ran while its connection was being opened.
+
 ## 2026.12.23.1
 
 Server `10.0.135` · modules `0.0.0.154` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
