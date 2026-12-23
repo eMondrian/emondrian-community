@@ -14,6 +14,12 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.3
+
+Server `10.0.136` · modules `0.0.0.156` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+The cube authoring guide that agents read over MCP (`get_cube_authoring_guide`) now explains the shared session of a catalog, new in 2026.12.23.2: when to use it, how to reset it, and which right to grant first. Nothing else changes. The server image is the same, so restart the server for the new modules: `docker compose restart eMondrian`.
+
 ## 2026.12.23.2
 
 Server `10.0.136` · modules `0.0.0.155` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
