@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.6
+
+Server `10.0.139` · modules `0.0.0.159` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Fixed: resetting a shared catalog left its old schema in memory.** Each `REFRESH CUBE` or `ClearCache` on a catalog with `sharedSession="true"` kept a copy of the replaced schema until the server was restarted, if the schema has calculated members or named sets. Memory use grew with every reset. The replaced copy is now freed. If you reset shared catalogs regularly, for example after each data load, install this release; the restart also frees the copies left so far. Server versions `10.0.136` to `10.0.138` are affected.
+
+**Fixed: monitoring kept unused schemas in memory.** Reading `/metrics` counted as using every loaded schema, so schemas that nobody had queried for a long time were never freed.
+
+No settings change.
+
 ## 2026.12.23.5
 
 Server `10.0.138` · modules `0.0.0.158` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
@@ -28,7 +38,7 @@ Server `10.0.138` · modules `0.0.0.158` · OLAP Client `1.2.3` · Dashboard `0.
 JAVA_TOOL_OPTIONS=-Dmondrian.xmla.CompressResponses=true
 ```
 
-- Tested with the Power BI Service and with ADOMD.NET 19.120.4. Not yet tested with Power BI Desktop, so try your reports there on a test server first.
+- Tested with the Power BI Service, Power BI Desktop and ADOMD.NET 19.120.4.
 - Clients that do not offer it get plain text, as before. To turn it off, remove the option and run `docker compose up -d` again.
 
 ## 2026.12.23.4
