@@ -14,6 +14,23 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.1
+
+Server `10.0.135` · modules `0.0.0.154` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+**Security fix. Upgrade if a role in your schemas uses `rollupPolicy="partial"`.** Such a role should see totals over its own members only. In two cases it got the total over everybody's data, through Excel, Power BI, MCP and the REST API alike:
+
+- **The total row of a DAX table**, as in a Power BI table or matrix with totals.
+- **Distinct counts over a set with a member the role sees only in part**, for example `Aggregate({[Department].[All Departments]}, [Measures].[Employees])` in MDX.
+
+Members the role hides were not listed; it was the total that gave them away. Roles with the default `rollupPolicy="full"` show everybody's total by design and are unchanged. Earlier releases have both problems.
+
+Also fixed for restricted roles:
+
+- **`CALCULATE` with a filter on the restricted column** (and other calculated measures over `Aggregate`) returned no value or an error text, even for the role's own members.
+- **A set of all the members a role may see** could get the total of their parent, hidden members included. It gets its own total now.
+- A DAX query on a cube the user may not see always answers "cube not found".
+
 ## 2026.12.23
 
 Server `10.0.134` · modules `0.0.0.153` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
