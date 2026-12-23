@@ -28,7 +28,7 @@ Server `10.0.138` · modules `0.0.0.158` · OLAP Client `1.2.3` · Dashboard `0.
 JAVA_TOOL_OPTIONS=-Dmondrian.xmla.CompressResponses=true
 ```
 
-- Tested with ADOMD.NET 19.120.4. **Not yet tested with Power BI**, which uses another Microsoft library, so try it on a test server first.
+- Tested with the Power BI Service and with ADOMD.NET 19.120.4. Not yet tested with Power BI Desktop, so try your reports there on a test server first.
 - Clients that do not offer it get plain text, as before. To turn it off, remove the option and run `docker compose up -d` again.
 
 ## 2026.12.23.4

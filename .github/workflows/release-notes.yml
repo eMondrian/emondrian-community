@@ -1,0 +1,44 @@
+# Updates the notes of a published GitHub Release when its section of CHANGELOG.md is corrected on
+# main. Only sections changed by the push are touched. A section without a release is skipped:
+# release.yml publishes it when its tag is pushed.
+name: Release notes
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update the changed sections
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          section() {
+            awk -v tag="$1" '
+              $0 == "## " tag { found = 1; next }
+              found && /^## / { exit }
+              found { print }
+            ' "$2"
+          }
+          git show "$BEFORE:CHANGELOG.md" > before.md
+          grep -E '^## 20[0-9]{2}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$' CHANGELOG.md | cut -c4- | while read -r tag; do
+            section "$tag" CHANGELOG.md > notes.md
+            section "$tag" before.md > old.md
+            if [ ! -s old.md ] || cmp -s notes.md old.md; then
+              continue
+            fi
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release edit "$tag" --notes-file notes.md
+            fi
+          done
