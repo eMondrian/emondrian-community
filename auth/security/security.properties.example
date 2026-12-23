@@ -18,6 +18,11 @@
 #
 #   schema.read / schema.write         read or save schemas (editors, MCP get_schema / save_schema)
 #   database.read / database.manage    read or change the catalog registry and data sources
+#   cache.reset                        reset the shared cache of a catalog with sharedSession="true"
+#                                      (ClearCache, REFRESH CUBE), for the account of a load job;
+#                                      database.manage includes it, and decides alone while this
+#                                      right has no line (needs server 10.0.137 and Dashboard
+#                                      0.3.5: remove the line before going back to older ones)
 #   logs.read                          server logs (/logs, MCP read_logs)
 #   license.manage                     install the licence key
 #   impersonate.allow                  run a request as another user (XML/A EffectiveUserName);
@@ -31,7 +36,7 @@
 #
 # A user matching no line holds mondrian.security.defaultRole; it is left unset here, so such a
 # user gets none of these rights. A right with no line would be open to everyone, so every right
-# is listed; an empty value (logs.read=) gives a right to nobody. Only mondrian.security.* lines
+# but cache.reset is listed; an empty value (logs.read=) gives a right to nobody. Only mondrian.security.* lines
 # belong here: any other key, or a misspelled one, makes the server deny every right and log an
 # ERROR (logs/mondrian.log).
 mondrian.security.schema.write=/emondrian-admins,/emondrian-editors
@@ -41,5 +46,6 @@ mondrian.security.database.read=/emondrian-editors,/emondrian-viewers
 mondrian.security.logs.read=/emondrian-admins
 mondrian.security.license.manage=/emondrian-admins
 mondrian.security.dashboard.manage=/emondrian-admins
+#mondrian.security.cache.reset=load-job
 #mondrian.security.impersonate.allow=
 #mondrian.security.defaultRole=

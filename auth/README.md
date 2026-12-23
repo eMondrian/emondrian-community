@@ -226,7 +226,9 @@ Querying data needs no server right. A user in none of these groups (or of the g
 logs in and queries data, but cannot read or edit schemas, read logs or install a licence key.
 Add your directory's groups to the lines, e.g. `mondrian.security.schema.read=/emondrian-viewers,/BI-Users`,
 and save: the server reads the file again at the next request, no restart. A higher right
-includes the lower (`schema.write` includes `schema.read`). Only `mondrian.security.*` lines
+includes the lower (`schema.write` includes `schema.read`). A job that loads data and then resets
+the shared cache of a catalog (`sharedSession="true"`) needs only
+`mondrian.security.cache.reset=<its user name>`; `database.manage` includes that right. Only `mondrian.security.*` lines
 belong in the file: any other key, a misspelled one or one of the old keys
 `mondrian.security.role.<role>.*` makes the server deny every right and log an ERROR in
 `logs/mondrian.log`. `mondrian.security.*` lines in `mondrian.properties` and

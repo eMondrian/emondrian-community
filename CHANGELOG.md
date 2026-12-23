@@ -14,6 +14,22 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23.4
+
+Server `10.0.137` · modules `0.0.0.157` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**New: a right that only resets a shared cache.** The commands that reset the common session of a catalog with `sharedSession="true"` (`ClearCache` and `REFRESH CUBE`, see 2026.12.23.2) needed `mondrian.security.database.manage`, which also lets its holder change catalogs and data sources. The account of a job that loads data can now have only the reset, with one line in `auth/security/security.properties`:
+
+```properties
+mondrian.security.cache.reset=load-job
+```
+
+- `database.manage` includes the new right, so administrators need no new line.
+- Without the line nothing changes: `database.manage` alone decides, as before.
+- **Upgrade first, then add the line.** An older server refuses every server right when the file holds a line it does not know, and an older Dashboard is left without administrators. Before going back to an older release, remove the line.
+
+**Fixed: a refusal names the right file.** With authentication on, the message about a missing right told you to edit `mondrian.properties`, which the server does not read for rights then. It now names the security file.
+
 ## 2026.12.23.3
 
 Server `10.0.136` · modules `0.0.0.156` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
