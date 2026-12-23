@@ -14,6 +14,20 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.23
+
+Server `10.0.134` · modules `0.0.0.153` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
+
+**Some totals change with this release.** Three kinds of MDX query answered with wrong numbers and no error; they are right now:
+
+- **`WHERE` with pairs of members**: a set such as `{([Gender].[F], [Marital Status].[S]), ([Gender].[M], [Marital Status].[M])}`, which names every member of both hierarchies but not every combination, returned the grand total. It now returns the total of its pairs.
+- **`WHERE` with a member written twice** beside others counted that member twice in sums. It counts once. Repeating a single member, `{[Gender].[F], [Gender].[F]}`, no longer fails with "/ by zero".
+- **Distinct counts over a set with a repeated member**, `Aggregate({[Gender].[F], [Gender].[F]})`, could get the number of another set in the same query, or fail with "Query required more than ... iterations".
+
+Also in this release:
+
+- **Memory of closed sessions**: with `mondrian.server.EnableSessionCaching=false`, the server kept the schema of every closed session that had run a query until it was restarted, and could run out of memory. The `mondrian.properties` files we ship set it to `true` and were not affected. If you mount your own `mondrian.properties` without that line, this release fixes it; we still recommend adding the line.
+
 ## 2026.12.22.3
 
 Server `10.0.133` · modules `0.0.0.152` · OLAP Client `1.2.3` · Dashboard `0.3.4` · Chat `0.2.0` · entry `1.6.1`
