@@ -158,10 +158,9 @@ if [[ ${#MONTHS[@]} -gt 0 ]]; then
 
   done
 
-  mapfile -t MONTHS < <(
-    printf '%s\n' "${MONTHS[@]}" |
-    sort -n -u
-  )
+  # Not mapfile: macOS has Bash 3.2. The values are numbers, checked above.
+  # shellcheck disable=SC2207
+  MONTHS=($(printf '%s\n' "${MONTHS[@]}" | sort -n -u))
 fi
 
 require_command curl

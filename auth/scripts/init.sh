@@ -73,7 +73,8 @@ chmod 600 .env
 env_value() { { grep -E "^$1=" .env || true; } | tail -1 | cut -d= -f2-; }
 set_default() {  # key value: adds the key only when .env has no value for it
     if [ -z "$(env_value "$1")" ]; then
-        sed -i "/^$1=/d" .env
+        # -i with a suffix: the form both GNU and macOS (BSD) sed accept
+        sed -i.bak "/^$1=/d" .env && rm -f .env.bak
         printf '%s=%s\n' "$1" "$2" >> .env
         echo "  $1 set"
     else
@@ -86,7 +87,7 @@ if [ "$SCHEME" = http ]; then
 elif [ "$TLS_PORT" = "443" ]; then PUBLIC_URL="https://$HOST"; else PUBLIC_URL="https://$HOST:$TLS_PORT"; fi
 set_default PUBLIC_URL "$PUBLIC_URL"
 set_default EMONDRIAN_TLS_PORT "$TLS_PORT"
-[ -n "$HTTP_PORT" ] && { sed -i '/^EMONDRIAN_PORT=/d' .env; printf 'EMONDRIAN_PORT=%s\n' "$HTTP_PORT" >> .env; echo "  EMONDRIAN_PORT set"; }
+[ -n "$HTTP_PORT" ] && { sed -i.bak '/^EMONDRIAN_PORT=/d' .env && rm -f .env.bak; printf 'EMONDRIAN_PORT=%s\n' "$HTTP_PORT" >> .env; echo "  EMONDRIAN_PORT set"; }
 set_default COMPOSE_PROFILES keycloak
 # A plain "docker compose ..." in this directory then includes the authentication overlay
 set_default COMPOSE_PATH_SEPARATOR ":"

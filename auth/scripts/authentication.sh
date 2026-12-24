@@ -39,7 +39,7 @@ open_access_enabled() {
 
 set_enabled() {  # true | false
     if grep -Eq '^open_access:[ \t]*(true|false)[ \t]*(#.*)?$' "$FILE"; then
-        sed -i -E "s/^open_access:[ \\t]*(true|false)/open_access: $1/" "$FILE"
+        sed -E -i.bak "s/^open_access:[ \\t]*(true|false)/open_access: $1/" "$FILE" && rm -f "$FILE.bak"
     elif grep -Eq '^open_access:[ \t]*(#.*)?$' "$FILE"; then
         if awk '/^open_access:/{inside=1;next} inside&&/^[^ \t#]/{inside=0} inside&&/^[ \t]+enabled:/{f=1} END{exit !f}' "$FILE"; then
             awk -v value="$1" '
