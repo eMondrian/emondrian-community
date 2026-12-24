@@ -14,6 +14,18 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.24.2
+
+Server `10.0.142` · modules `0.0.0.162` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Fixed: a drillthrough on a manager returned only the manager's own rows.** In a parent-child hierarchy, such as `Employees` in the FoodMart HR cube, the cell of a manager counts the whole team, but its drillthrough listed only the rows of the manager. It now returns the rows of the manager and everyone below, so the rows add up to the cell. In FoodMart, Derrick Whelply's salary cell is 36,494.07: the drillthrough gave 12 rows (432) and now gives 7,236 rows (36,494.07).
+
+- The list can be much longer than before, so `MAXROWS` may now cut it.
+- To get only the manager's own rows, use the manager's `.DataMember`, or filter by the flat attribute, for example `Employee Id`.
+- Cell values and totals are unchanged.
+
+No settings change.
+
 ## 2026.12.24.1
 
 Server `10.0.141` · modules `0.0.0.161` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
