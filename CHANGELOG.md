@@ -14,6 +14,17 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.24.1
+
+Server `10.0.141` · modules `0.0.0.161` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Fixed: `DRILLTHROUGH` with `MAXROWS` could return different rows each time.** Release 2026.12.24 applied the limit before sorting on ClickHouse and PostgreSQL. If a cell had more rows than `MAXROWS`, the rows could change from one run to the next. The server sorts first again, as in every earlier release, so the same query returns the same rows. Cell values and totals were not affected. If you installed 2026.12.24, install this release.
+
+- Sorting needs little memory when `MAXROWS` is moderate. On ClickHouse 26.8, a drillthrough of 1,000 rows from a table of 182 million rows used 75 MB and took 1.4 seconds.
+- If a drillthrough runs out of memory ([#4](https://github.com/eMondrian/emondrian-community/issues/4)), check for a very large `MAXROWS`, or for dimensions that the schema builds by scanning the fact table. Separate dimension tables (a star schema) avoid the second.
+
+No settings change.
+
 ## 2026.12.24
 
 Server `10.0.140` · modules `0.0.0.160` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
@@ -31,7 +42,7 @@ Server `10.0.140` · modules `0.0.0.160` · OLAP Client `1.2.3` · Dashboard `0.
 
 **Fixed: replaced schemas stayed in memory.** After the fix in 2026.12.23.6, a schema whose calculated members or named sets were used in queries could still be kept after a reset of a shared catalog, or after a session closed. It is now freed.
 
-**Fixed: `DRILLTHROUGH` with `MAXROWS` sorted the whole cell** ([#4](https://github.com/eMondrian/emondrian-community/issues/4)). On ClickHouse and PostgreSQL the database read and sorted every row of the cell to return the first few. The limit is now applied first, and only those rows are sorted. On a table of 16 million rows, a drillthrough of 1,000 rows now reads about 2 million rows instead of 16 million. If the cell has more rows than `MAXROWS`, the database chooses which ones you get, and they can differ between runs.
+**Reverted in 2026.12.24.1: `DRILLTHROUGH` with `MAXROWS` sorted the whole cell** ([#4](https://github.com/eMondrian/emondrian-community/issues/4)). On ClickHouse and PostgreSQL the database read and sorted every row of the cell to return the first few. The limit is now applied first, and only those rows are sorted. On a table of 16 million rows, a drillthrough of 1,000 rows now reads about 2 million rows instead of 16 million. If the cell has more rows than `MAXROWS`, the database chooses which ones you get, and they can differ between runs.
 
 **Fixed: setup scripts on macOS.** Turning authentication on and loading the OnTime sample used options that the `sed` and Bash of macOS do not have. The authentication gateway also builds without BuildKit now. These fixes have not been tried on a real Mac yet: please report anything that still fails.
 
