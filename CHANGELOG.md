@@ -14,6 +14,41 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.25
+
+Server `10.0.143` · modules `0.0.0.163` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Power BI: many filter, slicer, date and total row fixes. Some of your numbers may change**, because the earlier ones were wrong. Update the server image and the modules together: modules `0.0.0.163` need server `10.0.143`.
+
+**Values that can change**
+
+- **Ratios and other calculated measures under a filter inside a measure** (`CALCULATE`). They could be added up, or combined in the wrong way. The formula is now calculated once for everything the filter keeps.
+- **Colour scales, counts and iterators** (`COUNTROWS`, `MINX`, `MAXX`) ignored the filters of the table they went over.
+- **Total rows of period measures.** With one quarter or month chosen, and the same column on the rows, the total of a growth or year-to-date measure ignored the choice. It now shows the chosen period, like the row above it.
+- **`ISINSCOPE` in a measure that the report defines itself** was always false, so every row was treated as a total.
+- **Filters on two columns of one table joined by "or"** could be checked against the wrong column and return wrong rows.
+- **Value filters** removed every row when the measure asks what is selected.
+
+**Slicers and tables**
+
+- A slicer or table over several columns of one table now lists all their combinations, also those without data. These lists can be longer than before.
+- A slicer with more than 100 entries no longer fails when you scroll.
+- Small multiples: the queries that Power BI Desktop sends for them now work.
+- Two filters on the same column, for example a highlight and a visual's own filter, no longer give an error.
+
+**Dates**
+
+- Date columns are sent to Power BI as real dates, not as text. The "between", "before" and "after" slicers work on them.
+- Filters on a date and time key work on ClickHouse. They failed before.
+- New in DAX: `dt"2026-12-25"`, `TIME`, date arithmetic in days, `ISONORAFTER`, `ISAFTER`, and `MIN` and `MAX` of a date column or of two values.
+
+**FoodMart sample**
+
+- The bundled database has an index that was missing. A slow query took 3.1 seconds and now takes 0.07; four at once took 44 seconds and now take 0.4.
+- `Profit Growth` by the columns Quarter and Month compares with the period before. It was always 0. By week it still shows 0.
+
+No settings change.
+
 ## 2026.12.24.2
 
 Server `10.0.142` · modules `0.0.0.162` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
