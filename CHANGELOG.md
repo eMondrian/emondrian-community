@@ -14,6 +14,47 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.26
+
+Server `10.0.145` · modules `0.0.0.165` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+**Power BI: more filter, Top N and total row fixes. Some of your numbers may change**, because the earlier ones were wrong. Update the server image and the modules together: modules `0.0.0.165` need server `10.0.145`.
+
+**Values that can change**
+
+- **Several filters on one visual.** Filters that share a column, or two filter tables of which one holds columns of the other, could be ignored without a message, and the numbers were too high.
+- **A list filter next to a Top N or a value filter on the same column** did not reach a value filter on another column.
+- **Top N** shows all rows that tie for the last place, as Power BI expects, so it can show more than N rows. A filter inside a Top N or a value filter now only decides which rows are chosen; it no longer changes the numbers shown.
+- **Totals.** Subtotals of a matrix under a measure filter or a Top N, a quarter's total and the grand total could be missing or wrong.
+- **Colour scales** (`MINX`, `MAXX`) were wrong under a filter that has nothing to do with the measure's cube.
+- **`= ""`** also finds blank values.
+- **`TREATAS`** works with columns of several tables.
+
+**Blank values in slicers.** A missing value is now sent as blank, not as the text `#null`. If a saved report has `#null` ticked in a slicer, tick (Blank) once more and save it.
+
+**MDX and Excel**
+
+- A set in a query that overrides the set in the `WHERE` clause could return wrong rows, or stop with an error.
+- `Head` and similar functions could take the wrong member from a set written in its own order.
+- `NON EMPTY` removed rows it should keep when the query has sets inside `Generate`, `Extract` or `Exists`.
+- Nested `Generate`, and a dimension with the same name as its cube, now work.
+- The error "Failed to load all aggregations after 10 passes" had three causes; all are fixed.
+
+**One server for everything.** XML/A (Excel, Power BI), MCP and REST now run on one engine server.
+
+- A catalog with `sharedSession="true"` keeps one copy of its values for all of them. Before, there were two.
+- The limit of 20 queries at the same time (`mondrian.rolap.maxQueryThreads`) now counts all of them together.
+- MCP's `save_catalog` works also when no other catalog can be reached.
+- The metrics for running queries count the queries of all clients.
+
+**REST:** when all database connections are in use, the answer is now `503` with the code `SERVER_BUSY`. Repeat the query a moment later. It was `502` before.
+
+**FoodMart sample:** the bundled HSQLDB database could return too few rows, or none, when many queries ran at the same time. This is fixed. Other databases were not affected.
+
+**Known limit:** a query with a distinct count that needs more than 1,000 conditions stops with an error that names the limit.
+
+`NOTICE` now also names the REST module, and says what needs a license key. No settings change.
+
 ## 2026.12.25
 
 Server `10.0.143` · modules `0.0.0.163` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
