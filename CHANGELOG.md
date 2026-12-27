@@ -14,6 +14,17 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.27.1
+
+Server `10.0.147` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+Only the server image changes. It matters for the FoodMart sample on the bundled HSQLDB database; catalogs on ClickHouse, PostgreSQL or other databases are not affected. No settings change.
+
+- **HSQLDB `2.7.4`** (was `2.3.2`). A query that runs out of time or is cancelled is now stopped in HSQLDB too. Before, the database went on until the statement ended, and could block other queries. The new version also closes the known vulnerability CVE-2022-41853.
+- **Views on HSQLDB:** newer HSQLDB versions take minutes for a filter on a column of a view. The server now writes such a view in a form that avoids this. This also helps if you connect your own HSQLDB database from version 2.3.4 on.
+
+The time limits themselves are the same: `mondrian.rolap.queryTimeout` for XML/A, and `timeoutSeconds` in the request for REST (300 seconds if you don't set it).
+
 ## 2026.12.27
 
 Server `10.0.146` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
