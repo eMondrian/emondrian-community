@@ -14,6 +14,30 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.27
+
+Server `10.0.146` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+Update the server image and the modules together: modules `0.0.0.166` need server `10.0.146`. No settings change.
+
+**Some reports will show other numbers or more rows than before. The new ones are right; please compare your important reports after the upgrade.**
+
+- **A measure after `ValidMeasure` in the same formula was calculated for the total.** `ValidMeasure(A) + B` and `IIf(ValidMeasure(A) > 0, B, NULL)` gave B's total over the dimensions that A's cube does not have; `B + ValidMeasure(A)` was right. This affected virtual cubes only, in MDX and in DAX, without an error message. A `ValidMeasure` in a calculated member of its own was not affected.
+- **Columns and slicers without a link to a measure's facts** (DAX, Power BI). A visual with such a column shows all its rows, as in Power BI, also under a highlight; it had too few or none. A slicer on an unlinked table no longer makes the visual blank, and `CALCULATE` with such a filter gives the total. Up to 50,000 combinations of the row columns are tried when a measure ignores a filter of the visual; above that, only the combinations with facts under the filter are shown, and the server log has a warning.
+- **Measures that change the filters beside a Top N or a value filter** (DAX). Shares and totals (`ALL`, `REMOVEFILTERS`, `CALCULATE`, `KEEPFILTERS`) were blank, failed or left out rows when a column not shown had a value filter; a value filter was tested again in each cell; subtotal rows were missing.
+- **Top N by a measure that ignores a slicer** (DAX) ranked with that slicer still applied, or ranked members that another slicer excludes, so the visual had the wrong rows, too few or none.
+- **Several bars selected in a chart with a legend** (DAX, Power BI: a filter over pairs of two columns). A measure that sets, frees or keeps one of the two columns (`ALL`, `CALCULATE(..., quarter = "Q3")`, a share of the total) lost the selection on the other one: cards, and charts by one of the two columns, showed wrong numbers without a message. Such a selection over three columns could run for minutes, and a cube measure that reads `CurrentMember` failed under it. Subtotal and total rows also showed wrong numbers for such measures, and so did a measure that sets one of the two columns to a single value.
+- **A `FILTER` over columns of two tables without a measure** (DAX) could join the fact table without a condition. On the bundled FoodMart database it blocked the server for minutes. Up to 1,000,000 combinations are now filtered in memory.
+- **Totals under a slicer inside a value filter**: a value filter on a total could keep no row (MDX and DAX).
+- **A Top N by a measure with `KEEPFILTERS`** was ignored without a message, or failed.
+- **A `VAR` with the name of a measure** took the measure's place in `[name]`.
+- **Three subtotal columns without facts** no longer fail with "Tuple length does not match arity".
+- **Subtotals over two columns** no longer fail with "Couldn't find level (All) in tuple" when a measure reads a base cube linked to neither column.
+- **Faster:** a share of the total under a slicer on the same table (OnTime, tail numbers: 0.2 s instead of 22 s).
+- **REST:** a query that the engine refuses answers `422 QUERY_ERROR` with the message.
+
+Known limitations: `SELECTEDVALUE` on a card under a value filter is blank. In a hand-written DAX query, a value filter beside a list filter that it does not repeat inside is calculated under that list (Power BI Desktop always repeats it). A "contains" filter on an unlinked table still blanks the unlinked measure when the query has a linked one too. In MDX (Excel), `NON EMPTY` over two crossed fields can leave out rows of a `ValidMeasure` measure whose cube lacks one of them.
+
 ## 2026.12.26
 
 Server `10.0.145` · modules `0.0.0.165` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
