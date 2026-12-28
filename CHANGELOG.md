@@ -14,6 +14,16 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.28
+
+Server `10.0.148` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+Only the server image changes. No settings change.
+
+- **`Val` of a text without a number is 0** (MDX), as in VBA. It failed with "NumberFormatException: empty String". A formula such as `Val(Format([Measures].[Store Sales], "0"))` could therefore end the whole query when it was used in `Order`, `Filter` or `TopCount` and several members were selected in `WHERE`, or when it divided one measure by another. Summed over many members, it failed with "Query required more than 12 iterations". No query showed a wrong number because of this. If you wrote `Val("0" || ...)` to avoid the error, it can stay.
+
+**A note on 2026.12.27, for cubes with `EXISTING` in a formula.** When several bars are selected in a Power BI chart with a legend and the selection is a full combination of its values, for example April and October of one year, the server now applies it as one filter per column. Totals are the same. But a calculated member that uses `EXISTING` on one of these levels, such as `Count(EXISTING [Time].[Month].Members)`, no longer sees the selection and counts all months of the year. Please check such formulas after an upgrade from 2026.12.26 or older.
+
 ## 2026.12.27.1
 
 Server `10.0.147` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
