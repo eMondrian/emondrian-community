@@ -14,6 +14,19 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.30
+
+Server `10.0.151` · modules `0.0.0.168` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+Only the server image changes. No settings change.
+
+**MDX written by hand or by another program can show other numbers than before if it uses the minus sign on sets. The new ones are right; the old ones came without a message.** The queries Excel and Power BI sent in our tests give the same results as before.
+
+- **`A - B` in a subselect is a set difference.** In `FROM (SELECT ({[Product].[Drink], [Product].[Food]} - {[Product].[Drink]}) ON 0 FROM [Sales])` the server read the minus as "all but these" and ignored the second set, so it gave the numbers of Non-Consumable instead of Food. `Except(A, B)` was right before.
+- **"All but these", `-{...}`, now works everywhere.** It was right only as the whole set of a subselect. In braces (`{-{[Product].[Drink]}}`), inside another function, on an axis, in `WHERE` and in `Sum` or `Count`, the minus did nothing and you got Drink itself. It now gives all the other members: for `-{[Product].[Drink]}` the other families, and for `-{[Product].[Drink].[Dairy]}` the other families and the other departments of Drink, so that their sum is the total without the set. Outside a subselect it takes members, not tuples; a set of tuples there now gives an error.
+- **"All but" a `CrossJoin`, a `Filter` or all members, in a subselect.** `-CrossJoin({[Product].[Drink]}, {[Gender].[F]})` left out all of Drink and all women; it now leaves out only the women's Drink. `-Filter({a list}, ...)` could be empty, and `-[Product].[Product Family].Members` gave everything instead of nothing.
+- **A manager's own rows in a subselect.** `FROM (SELECT {[Employees].[Sheri Nowmer].DataMember} ON 0 FROM [HR])` gave the whole team; it now gives the manager's own value.
+
 ## 2026.12.29
 
 Server `10.0.150` · modules `0.0.0.168` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`

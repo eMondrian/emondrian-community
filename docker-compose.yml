@@ -1,7 +1,7 @@
 services:
 
   eMondrian:
-    image: emondrian/emondrian:10.0.150
+    image: emondrian/emondrian:10.0.151
     container_name: emondrian_service
     volumes:
       - ./logs:/usr/local/tomcat/logs
