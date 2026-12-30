@@ -14,6 +14,41 @@ docker compose up -d --build --remove-orphans
 configuration step and the personal-token service); without it they keep running the previous
 release's code next to the new server. `./setup.sh` (Windows: `windows-setup.ps1`) does the same.
 
+## 2026.12.29
+
+Server `10.0.150` · modules `0.0.0.168` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
+
+Update the server image and the modules together: modules `0.0.0.168` need server `10.0.150`. No settings change.
+
+**Some reports will show other numbers than before, mostly those with hand-written DAX measures. The new ones are right; please compare your important reports after the upgrade.** Most of these errors gave no message.
+
+DAX (Power BI):
+
+- **A share of all with one value selected in a slicer.** `DIVIDE([y], CALCULATE([y], ALL(column)))`, where `[y]` is a measure defined in the report, counted the selected value once per value of the column, so the share was wrong.
+- **Variables.** `VAR a = [m] RETURN COUNTROWS(FILTER(ALL(column), [m] > a)) + 1` read `a` again on every row, so every rank was 1. A variable is now calculated once, where it is defined.
+- **`ALL`, `KEEPFILTERS` and `VALUES` inside `CALCULATE`**, also in measures that read other measures, `TOPN` and `SUMMARIZE` inside a measure, and counts under a page filter.
+- **`SELECTEDVALUE`, `HASONEVALUE` and `COUNTROWS(VALUES(...))`** in the rows of `ADDCOLUMNS`, `FILTER` and `SUMX`: a row is not a filter, as in DAX.
+- **Tables inside a formula:** `GENERATE`, `SUMMARIZE`, `TREATAS`, `CALCULATETABLE` and table variables kept too few or too many rows.
+- **A value filter with `KEEPFILTERS`** did not see another value filter inside it, and kept wrong rows.
+- **Blanks:** a blank counts as 0 when a formula compares it with a number.
+- **Rounding:** `ROUNDUP`, `ROUNDDOWN`, `FLOOR` and `CEILING` could be one step off (`ROUNDDOWN(77811.43, 2)` gave 77811.42), and `ROUNDUP(x, 2)` was wrong from about 21.5 million on. `ROUND` of a negative half now rounds away from zero.
+- `"text" & [measure]`, `SWITCH(TRUE(), ...)` and `ISBLANK` of any expression work in more places.
+
+MDX (Excel) and the server:
+
+- **Sets inside a formula under a subselect**, for example a count with `Filter` or `TopCount` over members outside the selection, could be cut to the selection.
+- **Subselects** (`FROM (SELECT ...)`) with a set such as `[Product].[Drink].Children`, or members of several parents, could read too much or too little.
+- **Functions:** wrong results or errors in some uses of `Rank`, `Descendants`, `DrilldownLevel`, `CASE`, `Int`, `Fix` and `CInt`, and in `CInt` or `CDbl` when the values were not in the cache yet.
+- **"Failed to load all aggregations after 10 passes"** on virtual cubes is fixed.
+- **Opening a session on a busy server** could fail while another session was closing.
+
+Known limitations:
+
+- `COUNTROWS` of an empty table is 0; in DAX it is blank.
+- `NON EMPTY` leaves out rows where only a formula has a value, and `[m] + 0` over two columns shows only the combinations with data.
+- Some rare combinations are still wrong: a measure with `ALL`, or a share of the parent, that is called with `KEEPFILTERS` on the same or the child column; a ratio with `KEEPFILTERS` over several values, called with `VALUES`; `HASONEVALUE` of a column where `KEEPFILTERS` leaves two values; `CALCULATE(v + [m], ...)` with a filter that leaves nothing is blank instead of `v`; `COUNTROWS(SUMMARIZE(...))` in a row without `CALCULATE`.
+- Four shares nested in each other can fail once with "more than 12 iterations" right after a start; the next try works.
+
 ## 2026.12.28
 
 Server `10.0.148` · modules `0.0.0.166` · OLAP Client `1.2.3` · Dashboard `0.3.5` · Chat `0.2.0` · entry `1.6.1`
